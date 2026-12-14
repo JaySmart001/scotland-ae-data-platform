@@ -7,6 +7,12 @@ GRANT USAGE, CREATE ON SCHEMA audit TO loader;
 GRANT USAGE ON SCHEMA raw TO transformer;
 ALTER DEFAULT PRIVILEGES FOR ROLE loader IN SCHEMA raw GRANT SELECT ON TABLES TO transformer;
 
+-- transformer also reads audit: dbt's ingestion reconciliation check reads
+-- audit.pipeline_runs, and mart_pipeline_health (built from audit) is how
+-- pipeline health reaches Metabase - reporter never touches audit directly.
+GRANT USAGE ON SCHEMA audit TO transformer;
+ALTER DEFAULT PRIVILEGES FOR ROLE loader IN SCHEMA audit GRANT SELECT ON TABLES TO transformer;
+
 GRANT USAGE, CREATE ON SCHEMA staging TO transformer;
 GRANT USAGE, CREATE ON SCHEMA intermediate TO transformer;
 GRANT USAGE, CREATE ON SCHEMA marts TO transformer;

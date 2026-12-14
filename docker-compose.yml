@@ -47,19 +47,34 @@ services:
       timeout: 5s
       retries: 10
 
+  # ingestion and dbt are built from the same image but run as two
+  # services, each with only the one role's credentials it needs.
+  # Neither ever sees POSTGRES_PASSWORD (the superuser) or
+  # REPORTER_PASSWORD (Metabase only), so a compromised container can't
+  # reach beyond its own role.
   ingestion:
+    image: scotland-ae-pipeline
     build: .
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB}
-      # Ingestion (load.py) connects as loader; dbt connects as
-      # transformer. Neither the ingestion container nor dbt ever sees
-      # POSTGRES_PASSWORD (the superuser) or REPORTER_PASSWORD (Metabase
-      # only), so a compromised container can't reach beyond its own role.
       LOADER_PASSWORD: ${LOADER_PASSWORD}
-      TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
       CKAN_BASE_URL: ${CKAN_BASE_URL}
+    volumes:
+      - .:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  dbt:
+    image: scotland-ae-pipeline
+    build: .
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
     volumes:
       - .:/app
     depends_on:

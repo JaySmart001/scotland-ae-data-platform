@@ -123,8 +123,8 @@ Confirmed by `exploration/01_natural_key_check.py` against a full download (43,8
 ### Roles and permissions (least privilege)
 
 - `loader`: can write to `raw` and `audit` only.
-- `transformer`: reads `raw`, writes the dbt schemas.
-- `reporter`: read-only on `marts`. Metabase connects with this role only.
+- `transformer`: reads `raw` and `audit`, writes the dbt schemas. Reads `audit` so dbt's ingestion reconciliation check can query `audit.pipeline_runs`, and so it can build `mart_pipeline_health` for the Metabase pipeline health page.
+- `reporter`: read-only on `marts`. Metabase connects with this role only, including for pipeline health, via `mart_pipeline_health` - never a direct grant on `audit`.
 
 Create these in a versioned SQL init script, so the setup is reproducible.
 
@@ -250,7 +250,7 @@ Data catalogue and lineage: column-level descriptions in dbt YAML, an owner and 
 
 - An `audit.pipeline_runs` table with run ID, source, start and end time, status, rows extracted, rows loaded, rows rejected, rows revised, and the error message on failure.
 - dbt run results (`run_results.json`) parsed into the audit schema, so test failures are queryable.
-- A small Metabase page on pipeline health: last successful run, rows per run, test failures over time.
+- A small Metabase page on pipeline health: last successful run, rows per run, test failures over time. Served through a `mart_pipeline_health` dbt model built from `audit`, not by granting `reporter` direct access to `audit`. `transformer` reads `audit` (via `infra/postgres/init/03_grants.sql`) so it can build this mart and so dbt's ingestion reconciliation check can read `audit.pipeline_runs`; `reporter` stays marts-only.
 - Alerting: Dagster run failure sensor posting to email or a Slack webhook. A logged alert is enough for the portfolio, with a note on how you'd wire it up in production.
 
 ### Performance and database administration
