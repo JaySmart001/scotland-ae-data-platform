@@ -1,0 +1,442 @@
+# Scottish A&E Data Platform: Build Spec
+
+Dec 14, 2026 · @ian
+
+## What data engineering roles expect
+
+A data engineer is hired to move data reliably from source systems into a platform where analysts and reports can trust it. Every competency below appears across UK data engineer adverts, including NHS Scotland's. The project is designed to give evidence for each one.
+
+| Competency | What employers mean | Where this project proves it |
+|---|---|---|
+| Advanced SQL | Joins, CTEs, window functions, aggregation, query tuning with EXPLAIN | dbt models, analysis marts, performance notes |
+| Python for data | API extraction, pagination, retries, validation, logging, packaging | Ingestion package |
+| Data modelling | Kimball dimensional modelling: facts, dimensions, grain, surrogate keys, slowly changing dimensions | Star schema (SCD Type 2 dimensions in version 2) |
+| ETL and ELT | Extract, land raw, transform in the warehouse; incremental and idempotent loads | Landing zone, raw schema, incremental models |
+| Orchestration | Scheduling, dependencies, retries, backfills | Dagster (or Airflow) job and schedule |
+| Data quality | Tests on every layer, freshness checks, reconciliation, quarantine of bad rows | dbt tests, custom tests, reconciliation model |
+| Testing and CI/CD | Unit and integration tests, linting, automated builds on every push | pytest, sqlfluff, ruff, GitHub Actions |
+| Platform and containers | Reproducible environments, infrastructure as code | Docker Compose, Makefile, optional Terraform |
+| Database administration | Roles and permissions, indexing, vacuum and analyze, backups | Postgres roles, indexes, maintenance notes |
+| Governance and security | GDPR, least privilege, secrets handling, lineage, data dictionary | Governance section, dbt docs lineage |
+| Observability | Run logs, row counts, durations, alerting on failure | Audit table and structured logs |
+| Communication | Documenting decisions and explaining trade-offs to non-technical people | README, decision records, dashboard |
+
+**NHS-specific expectations.** NHS Scotland boards commonly run Microsoft SQL Server, SSIS, Azure Data Factory, Microsoft Fabric and Power BI. They also work to national data standards from Public Health Scotland and NSS, and to information governance rules such as the Caldicott principles and Data Protection Impact Assessments. The project uses open-source tools, so the README must explain how each part maps to that Microsoft stack.
+
+## The project
+
+Build an end-to-end ELT platform that loads Public Health Scotland's weekly Emergency Department data, models it for reporting, tests it, and serves it to a dashboard.
+
+The question it answers: how are attendances and the share of patients waiting over 4, 8 and 12 hours changing by hospital and health board, week on week and against the same week last year?
+
+**A data caveat to state up front.** PHS says the weekly statistics should not be used to monitor against the 4-hour A&E access standard, because they cover most but not all A&E activity. Report "share seen within 4 hours", never "meeting the 4-hour target". Knowing the limits of a source is part of the job.
+
+### Sources (at least three, so the project shows integration)
+
+| Source | What it gives | Refresh |
+|---|---|---|
+| Weekly A&E Activity and Waiting Times (CKAN resource `a5f7ca94-c810-41b5-a7c9-25c18d43e5a4`) | Attendances and waits over 4, 8 and 12 hours by ED site and week | Weekly, published on Tuesdays with a 9 day lag |
+| NHS Scotland Accident & Emergency Sites (package `nhs-scotland-accident-emergency-sites`, resource `1a4e3f48-3d9b-4769-80e9-3ef6d27852fe`) | Site names, health board, open/closed status, and a Comments column documenting site transitions | Occasional. Confirmed by exploration to cover every `TreatmentLocation` code in the A&E data, including closed sites; used instead of the generic "Current NHS Hospitals in Scotland" lookup (`hospital-codes` package), which has no closed-site history |
+| Health Board 2014 - Health Board 2019 (package `geography-codes-and-labels`, resource `652ff726-e676-4a20-abda-435b98dd7bdc`) | Board names and codes, including which codes were superseded and when | Occasional |
+| NRS population estimates by health board | Population, so you can compute attendances per 100,000 | Yearly. Resource ID not yet confirmed |
+
+All four are on opendata.nhs.scot, which runs on CKAN and exposes the same API for every dataset. The site and health board lookup resource IDs above were confirmed by `exploration/01_natural_key_check.py`, checks (f) and (g); the population resource ID is still to be confirmed.
+
+### Architecture, in the order data flows
+
+1. **Extract**: a Python package calls the CKAN `datastore_search` API with pagination and retries.
+2. **Land**: the raw API response is saved unchanged as a dated file (landing zone), so any load can be replayed.
+3. **Load raw**: rows are loaded into the `raw` schema in Postgres with metadata columns, using upserts so reruns never duplicate.
+4. **Transform**: dbt builds staging (clean and typed), intermediate (joins and business logic) and marts (star schema and metrics).
+5. **Test**: dbt tests run on every layer, plus source freshness and a reconciliation check.
+6. **Orchestrate**: Dagster runs extract, load, dbt build and tests in order on a weekly schedule, with retries.
+7. **Serve**: Metabase reads the marts and shows the dashboard.
+8. **Observe**: every run writes to an audit table: run ID, rows read, rows loaded, status, duration.
+9. **CI**: GitHub Actions lints, runs unit tests and runs the full pipeline against sample data on every push.
+
+## Ingestion
+
+The ingestion layer is a proper Python package, not a notebook or a one-off script.
+
+### Extraction requirements
+
+- Call CKAN `datastore_search` with `limit` and `offset` and loop until all records are read. Check the returned total against the rows you received.
+- Use a shared HTTP session with timeouts, retries and exponential backoff on 429 and 5xx responses (the `tenacity` library or `urllib3` Retry).
+- Read the resource's `last_modified` from `resource_show` first. If it hasn't changed since the last successful run, skip the download. That is incremental extraction.
+- Keep all settings (base URL, resource IDs, database URL) in configuration and environment variables, never hard-coded.
+
+### Landing zone (bronze)
+
+- Write each raw response unchanged to `data/landing/<source>/<yyyy-mm-dd>/<batch_id>.json` before any processing. This lets you replay or audit any load.
+- Treat the landing zone as immutable: never edit or delete files in it.
+
+### Validation before load
+
+- Validate each record against a schema with pydantic or pandera: required columns present, types correct, dates parseable.
+- `WeekEndingDate` arrives as an 8-digit integer (`yyyymmdd`), not an ISO date. Parse it to a real `date` in the pydantic model, so `raw.ae_weekly` stores a `date` column rather than carrying the integer and a non-portable parse (such as DuckDB's `strptime`) into every downstream model. Rows where it doesn't parse are quarantined like any other validation failure. The landing zone still has the original integer, since it is the unprocessed API response.
+- Rows that fail go to a `raw.rejected_rows` table with the reason, not into the main table. This is called quarantine: the pipeline keeps running, and bad data is visible rather than silently dropped.
+- If the source adds, removes or renames a column (schema drift), fail loudly with a clear error rather than loading partial data.
+
+### Loading to raw
+
+- Before writing any load code, read the resource's data dictionary and confirm the natural key: the set of columns that makes a row unique. It may include a category or department type column, not just site and week. Prove it with a `GROUP BY ... HAVING COUNT(*) > 1` query on a full download. A wrong key makes the upsert silently overwrite real rows while every test still passes.
+- Add a unique constraint on the confirmed key in `raw.ae_weekly`. `ON CONFLICT` needs it, and it doubles as the index for lookups.
+- Load with metadata columns: `_batch_id`, `_ingested_at`, `_updated_at`, `_source_resource_id`, `_source_last_modified` and `_row_hash` (a hash of the business columns). Define `_ingested_at` and `_updated_at` as `timestamptz NOT NULL DEFAULT now()`, so new rows get a timestamp on insert, not only on update, and any mistake fails loudly instead of silently keeping new weeks out of the fact table.
+- Upsert only rows that changed: `INSERT ... ON CONFLICT (<confirmed natural key>) DO UPDATE SET ..., _updated_at = now() WHERE raw.ae_weekly._row_hash IS DISTINCT FROM EXCLUDED._row_hash`. Reruns never duplicate (the load is idempotent), and unchanged rows are left alone, so the table isn't rewritten every week and bloat stays low.
+- PHS revises previous weeks, sometimes months back. Only the revised rows are updated, and the number of rows that statement affects is the "rows revised" count for the audit table.
+- Load in batches with psycopg `COPY` into a temporary table, then the upsert, inside a single transaction per batch, so a failure never leaves half a batch loaded.
+- Ingestion reconciliation: rows extracted to the landing zone must equal rows loaded to raw plus rows rejected. Record all three in `audit.pipeline_runs`, and fail the run if they don't add up.
+- A natural key that appears more than once within a single batch must be quarantined (all copies, reason `duplicate_natural_key`) before the upsert runs, not after. Postgres rejects an `INSERT ... ON CONFLICT DO UPDATE` statement that contains two rows with the same conflict key (`ON CONFLICT DO UPDATE command cannot affect row a second time`), so an undetected duplicate crashes the batch rather than silently overwriting a row. This is a generic batch-level check, not source-specific code: see [ADR 0003](adr/0003-duplicate-natural-key-quarantine.md).
+
+#### Confirmed natural key: Weekly A&E Activity and Waiting Times (resource `a5f7ca94-c810-41b5-a7c9-25c18d43e5a4`)
+
+Confirmed by `exploration/01_natural_key_check.py` against a full download (43,814 rows, 2015-02-22 to 2026-11-29):
+
+- **Natural key**: `(WeekEndingDate, TreatmentLocation, AttendanceCategory)`. `DepartmentType` is in the source data but does not reduce duplicate groups, and no `TreatmentLocation` has ever had more than one `DepartmentType` value in the data, so it is excluded from the key. See [ADR 0002](adr/0002-ae-weekly-natural-key.md).
+- **`AttendanceCategory` has three values**, not two: `Unplanned` (whole history), `All` (whole history, always equal to the sum of the other categories present at that site-week, with zero exceptions across 18,478 multi-category site-weeks), and `New planned` (introduced 2020-11-08). `All` is a total row, not a peer category, so the fact table stores the atomic components and derives totals rather than storing `All` alongside its parts. See [ADR 0001](adr/0001-fct-ed-weekly-grain.md).
+- **One known exception**: `TreatmentLocation` `G405H` (Queen Elizabeth University Hospital, Govan Road, Glasgow), week ending 2015-05-03, has two rows for the same natural key (221 and 643 attendances). Confirmed cause: the PHS A&E sites lookup's own `Comments` column records that this site replaced the Southern General Hospital on 2 May 2015, the day before this week ends. Handled by the generic duplicate-key quarantine rule above, not a special case. See [ADR 0003](adr/0003-duplicate-natural-key-quarantine.md) and [ADR 0005](adr/0005-site-and-board-lookup-sources.md).
+- **No qualifier/suppression column** in this resource, and zero nulls or blanks across all eight measure columns in the full download. See [ADR 0004](adr/0004-null-versus-zero-for-suppressed-values.md).
+- `NumberWithin4HoursEpisode + NumberOver4HoursEpisode = NumberOfAttendancesEpisode`, `NumberOver12HoursEpisode <= NumberOver8HoursEpisode <= NumberOver4HoursEpisode`, and the recomputed within-4-hour share matches `PercentageWithin4HoursEpisode` within 0.1 points, with zero exceptions in the full download. These become singular dbt tests once staging exists.
+
+### Engineering standards
+
+- Structured logging (JSON) with the batch ID on every line.
+- Type hints throughout, checked with mypy.
+- A command-line entry point, for example `python -m ae_pipeline.ingest --source ae_weekly`.
+- Unit tests with a mocked API (see Orchestration, CI/CD and testing).
+
+## Storage and data model
+
+**Warehouse**: PostgreSQL 16 in Docker. In the README, explain that the same design runs on SQL Server, Azure SQL or Microsoft Fabric with minor syntax changes.
+
+### Schemas (one per layer)
+
+| Schema | Holds | Written by |
+|---|---|---|
+| `raw` | Source data as loaded, plus metadata and rejected_rows | Ingestion |
+| `staging` | One cleaned, typed view per source table | dbt |
+| `intermediate` | Joins and business logic, not exposed to users | dbt |
+| `marts` | Star schema and metric tables for reporting | dbt |
+| `snapshots` | History of changing reference data | dbt snapshots |
+| `audit` | Pipeline run log | Ingestion and orchestrator |
+
+### Roles and permissions (least privilege)
+
+- `loader`: can write to `raw` and `audit` only.
+- `transformer`: reads `raw`, writes the dbt schemas.
+- `reporter`: read-only on `marts`. Metabase connects with this role only.
+
+Create these in a versioned SQL init script, so the setup is reproducible.
+
+### Dimensional model (Kimball star schema)
+
+| Table | Type | Grain (one row per) | Key columns |
+|---|---|---|---|
+| `fct_ed_weekly` | Fact | Site, week ending and attendance category. Holds only `Unplanned` and `New planned` rows; `All` is excluded and used only as a reconciliation check, never stored alongside its own components | date_key, site_key, board_key, category_key, attendances, waits over 4, 8 and 12 hours, within-4-hour count |
+| `dim_date` | Dimension | Calendar day. The weekly fact joins on the week-ending date only | Week ending, ISO week, month, quarter, financial year (April to March), winter flag |
+| `dim_site` | Dimension: Type 1 (current values) in version 1, SCD Type 2 in version 2 | Site in version 1; version of a site in version 2 | Site code, name, board; valid_from, valid_to, is_current added in version 2 |
+| `dim_health_board` | Dimension: Type 1 in version 1, SCD Type 2 in version 2 | Board in version 1; version of a board in version 2 | Board code, name; validity dates added in version 2 |
+| `dim_attendance_category` | Dimension: Type 1 | One row per `AttendanceCategory` value (`Unplanned`, `New planned`; `All` is not loaded into the fact) | Category code, description |
+| `fct_board_population` | Fact | Board per year | Population estimate, population_year |
+
+### Concepts you must be able to explain
+
+- **Grain** is what one row of a fact table means. Decide it first and write it in the model's description. Mixing grains is the most common modelling bug.
+- **Surrogate keys** are generated keys (`site_key`), separate from the source's own codes (natural keys). They protect the model when source codes change. Generate them with `dbt_utils.generate_surrogate_key`.
+- **Slowly changing dimensions (SCD Type 2)** keep history when reference data changes, for example a site moving board or being renamed. Each change creates a new row with validity dates, so old facts still join to what was true at the time.
+- **Additive and non-additive measures**. Attendances can be summed across sites and weeks. Percentages cannot: always store the counts and calculate percentages at query time, or you'll average averages.
+- **Indexes**: add indexes on the fact table's foreign keys. In `raw`, the unique constraint on the confirmed natural key (which `ON CONFLICT` needs) already provides the index. Record before and after `EXPLAIN ANALYZE` timings for one slow query in the README.
+
+## Transformation and data quality
+
+**Tooling**: dbt Core with the dbt-postgres adapter, plus the `dbt_utils` and `dbt_expectations` packages.
+
+### Model layers
+
+- **Sources** (`sources.yml`): declare every raw table with descriptions. Measure freshness on `_updated_at`, set explicitly as `loaded_at_field`: warn after 8 days, error after 15. Because unchanged rows are never rewritten, `_updated_at` only moves when new or revised data lands, so this checks that new data has arrived. Whether the pipeline ran at all is covered by the audit table. Measuring on `week_ending` would warn most of the week, because the latest week is normally 9 to 16 days old given PHS's 9 day lag. Record the choice in a decision record.
+- **Staging** (`stg_*`, materialised as views): one model per source. Rename to snake_case, cast types, parse dates, trim strings, standardise codes. No joins and no business logic here. `stg_ae_weekly` drops the three `Percentage*` columns from the source; marts recompute shares from the counts (additive measures), and a singular test checks the recomputed share against PHS's own percentage within rounding.
+- Portable SQL from the start: use dbt cross-database macros (for example `dbt.dateadd`, `dbt.datediff`, `dbt.safe_cast`) instead of Postgres-only syntax such as `::` casts, `DISTINCT ON` and `FILTER (WHERE ...)`, so the models move to SQL Server or Fabric without rewrites.
+- **Intermediate** (`int_*`): join sites to boards, attach population, derive within-4-hour counts.
+- **Marts**: the star schema tables, plus analysis models:
+  - `mart_board_weekly`: board totals per week, share within 4 hours computed from counts.
+  - `mart_trends`: week-on-week change with LAG, rolling 4-week and 13-week figures with window frames, year-on-year using the documented rule, rank of boards per week with RANK(). Rolling shares are rolling counts divided by rolling counts, never an average of weekly percentages.
+  - `mart_rates`: attendances per 100,000 population, using the latest available population year, stored as `population_year`.
+- **Incremental models**: materialise `fct_ed_weekly` as incremental with the confirmed natural key as `unique_key` and the merge or delete+insert strategy, selecting only rows whose `_updated_at` is later than the latest already in the model, so every PHS revision is reprocessed whatever its age and unchanged rows are skipped. Carry `_updated_at` through staging into the fact. Keep reprocessing the last 8 weeks as a safety net. Explain this choice in a decision record.
+- **Board and site history**: version 1 builds `dim_site` and `dim_health_board` as Type 1 (current values only). Version 2 upgrades them to SCD Type 2: past board changes are rebuilt from the lookup's own 2014 and 2019 board code columns. Exploration check (g) confirmed PHS has already restated every `HBT` value in `ae_weekly` to its current (2019-era) code, back to 2015, so the fact table itself never needs a 2014-to-2019 code translation; the SCD Type 2 rebuild is for `dim_health_board`'s own history (so a report can show "what this board used to be called/coded"), not to make the fact join correctly. See [ADR 0005](adr/0005-site-and-board-lookup-sources.md). Snapshots then capture changes going forward.
+- **Macros**: at least one reusable macro, for example a safe percentage that avoids division by zero.
+
+### Data quality tests
+
+| Test type | Examples |
+|---|---|
+| Generic | `unique` and `not_null` on every primary key, and `not_null` on `_updated_at` in staging; `relationships` from fact to every dimension; `accepted_values` on board codes, and on `AttendanceCategory` (`All`, `Unplanned`, `New planned`) with severity `error` so a fourth value stops the pipeline rather than silently breaking the totals logic |
+| Package tests | `dbt_utils.unique_combination_of_columns` on the confirmed natural key; `dbt_expectations.expect_column_values_to_be_between` for counts at 0 or above |
+| Singular (custom SQL) | Waits over 12 hours never exceed waits over 8, which never exceed waits over 4, which never exceed attendances; within-4-hour count plus over-4-hour count equals attendances; recomputed within-4-hour share matches PHS's own percentage within rounding; no gaps in the weekly series per site, excluding site-weeks with quarantined rows |
+| Component reconciliation | For every site-week, the sum of `Unplanned` and `New planned` attendances in `fct_ed_weekly` equals the `All` row in staging, so the fact's derived totals are checked against PHS's own published total |
+| Ingestion reconciliation | Rows extracted equal rows loaded to raw plus rows rejected, per batch, checked from the audit table |
+| Transformation reconciliation | Total attendances in raw equal the total in `fct_ed_weekly` for each week, so nothing was lost or duplicated in transformation |
+| Freshness | dbt source freshness on `_updated_at`, in scheduled runs only, never in CI |
+
+Set severity: `warn` for checks that shouldn't stop the pipeline, and `error` for those that should. Note each decision.
+
+### Known PHS data issues to handle and document
+
+- Suppressed or missing values in small counts: decide between null and zero, and explain why (null is correct: unknown is not zero). The weekly A&E resource itself has no qualifier column and zero nulls or blanks across all measure columns in the full download, so this resource has no suppression to handle; the rule is recorded for the next source that does suppress.
+- Duplicate natural keys within a batch (for example `TreatmentLocation` `G405H`, week ending 2015-05-03): quarantine all copies with reason `duplicate_natural_key` before the upsert runs, rather than special-casing the site. See [ADR 0003](adr/0003-duplicate-natural-key-quarantine.md).
+- `AttendanceCategory`'s `All` value is a total of the other categories present at that site-week (confirmed with zero exceptions across 18,478 multi-category site-weeks), not a peer category. Store the atomic components (`Unplanned`, `New planned`) and derive totals; never sum across all `AttendanceCategory` values. See [ADR 0001](adr/0001-fct-ed-weekly-grain.md).
+- `New planned` as a distinct category starts 2020-11-08; before that date every site-week has only `All` and `Unplanned`. The dashboard should note that totals stay continuous across this date but the planned/unplanned breakdown only exists from November 2020.
+- Revisions to previous weeks: handled by the upsert and the incremental lookback window.
+- Health board code changes over time (2014 and 2019 board codes): version 1 maps every site to its current board. Version 2 rebuilds board history from the lookup's 2014 and 2019 code columns. Confirmed by exploration check (g): `ae_weekly` itself only ever contains current (2019-era) board codes, so this history comes entirely from the board lookup, not from reconciling two code eras inside the fact.
+- Sites opening, closing or changing type: the no-gaps test must allow for this. `G405H` (Queen Elizabeth University Hospital) replacing the Southern General Hospital on 2 May 2015 is a confirmed example, documented in [ADR 0003](adr/0003-duplicate-natural-key-quarantine.md) and [ADR 0005](adr/0005-site-and-board-lookup-sources.md).
+
+**Code standards**: lint SQL with sqlfluff (jinja templater, which runs in CI without a database connection), document every model and column in YAML, and generate lineage with `dbt docs generate`.
+
+## Orchestration, CI/CD and testing
+
+**Orchestrator**: Dagster (in Docker Compose). Airflow is the most named in adverts, but Dagster is lighter to run locally and has first-class dbt integration (`dagster-dbt`), which makes every dbt model a visible asset with lineage. Either is accepted. Explain the choice in a decision record, and note that Azure Data Factory or Fabric pipelines would fill this role in the NHS.
+
+- Define assets for each extract and load, then load the dbt project as assets, so dependencies run in the right order.
+- Weekly schedule on Wednesdays (the day after PHS publishes), with a freshness check that warns if Tuesday's data hasn't appeared.
+- Retries with backoff on extraction, and a run failure hook that writes to the audit table.
+- Backfills: be able to reload any past range by partition (week), which proves the pipeline is idempotent.
+
+### Automated tests (pytest)
+
+- Unit tests: pagination, retry behaviour, schema validation and quarantine logic, with the API mocked using `responses` or `respx` and fixture files of real API responses.
+- Integration test: use `testcontainers` to start a throwaway Postgres, run ingestion against fixtures, assert row counts and that a second run changes nothing (idempotency).
+- dbt tests: run with `dbt build` (which builds and tests in dependency order).
+- Aim for meaningful coverage of the ingestion package, measured with `pytest-cov`.
+
+### Code quality
+
+- `ruff` for Python linting and formatting, `mypy` for types, `sqlfluff` for SQL.
+- pre-commit hooks run these before every commit.
+
+### CI with GitHub Actions (runs on every push and pull request)
+
+1. Install dependencies with a cached environment (`uv` or `pip`).
+2. Run ruff, mypy and sqlfluff.
+3. Run pytest unit tests.
+4. Start a Postgres service container.
+5. Run ingestion against the fixture data, then `dbt deps` and `dbt build`. Leave dbt source freshness out of CI: fixture data is old by design, so it would fail every build.
+6. Publish the generated dbt docs as a build artifact, or to GitHub Pages on the main branch.
+
+A green badge in the README shows the whole platform builds and passes its tests from scratch. Scheduled production runs stay with Dagster, not GitHub Actions, since the database isn't hosted.
+
+**Branching**: work on feature branches with pull requests, even alone. A tidy commit and PR history is evidence of how you work.
+
+## Governance, security, observability and performance
+
+### Security
+
+- Secrets only in a `.env` file that is git-ignored, with a committed `.env.example` listing the variable names. In CI, use GitHub Actions secrets.
+- Database roles as set out in Storage and data model, with Metabase connecting read-only.
+- Pin dependency versions and enable Dependabot alerts on the repository.
+
+### Governance
+
+Governance section in the README. The PHS data is aggregated open data under the Open Government Licence, with no patient identifiers. Then explain what you would do differently with patient-level NHS data:
+
+- A Data Protection Impact Assessment before any processing, and a lawful basis under UK GDPR.
+- The Caldicott principles: use the minimum necessary data, with access on a need-to-know basis.
+- Pseudonymisation of identifiers such as the CHI number, with the key held separately.
+- Small-number suppression in outputs, to prevent re-identification.
+- Role-based access, row-level security, encryption at rest and in transit, and audit logging of who accessed what.
+- Retention and deletion rules.
+
+Data catalogue and lineage: column-level descriptions in dbt YAML, an owner and source for each model, and the dbt docs lineage graph. Add a short data dictionary for the marts in plain English.
+
+### Observability
+
+- An `audit.pipeline_runs` table with run ID, source, start and end time, status, rows extracted, rows loaded, rows rejected, rows revised, and the error message on failure.
+- dbt run results (`run_results.json`) parsed into the audit schema, so test failures are queryable.
+- A small Metabase page on pipeline health: last successful run, rows per run, test failures over time.
+- Alerting: Dagster run failure sensor posting to email or a Slack webhook. A logged alert is enough for the portfolio, with a note on how you'd wire it up in production.
+
+### Performance and database administration
+
+- One documented tuning example: a slow query, its `EXPLAIN ANALYZE` plan, the index you added, and the before and after timings.
+- A note on `VACUUM` and `ANALYZE`, and why statistics matter for the query planner.
+- A note on how you'd partition the fact table by month at larger scale, and on a backup approach with `pg_dump` (scheduled, with a tested restore).
+
+## Serving layer and documentation
+
+**Dashboard**: Metabase in Docker Compose, connected to marts with the read-only `reporter` role.
+
+- Page 1, Scotland overview: weekly attendances, share within 4 hours, and waits over 8 and 12 hours, with the rolling average.
+- Page 2, board comparison: boards ranked by share within 4 hours, and attendances per 100,000.
+- Page 3, site drill-down: filter by board and site, with year-on-year comparison.
+- Page 4, pipeline health (from Observability).
+- Show the PHS caveat on the dashboard itself.
+
+Export dashboard and question definitions through the Metabase API into `dashboards/` so they are versioned (the built-in serialization feature is paid), and add screenshots to the README.
+
+Power BI Desktop runs only on Windows. If you want Power BI or Tableau evidence for NHS analyst roles, export marts to CSV and rebuild one page in Tableau Public, and link to it.
+
+### README (the most-read file in the repository)
+
+1. One-paragraph summary: the problem, the data, what the platform does.
+2. Architecture diagram (Mermaid in the README, which GitHub renders).
+3. Quick start: clone, copy `.env.example`, `make up`, `make run`, and the URLs for Dagster and Metabase.
+4. Data model diagram and the grain of each table.
+5. Data quality: the tests, the PHS issues and how each was handled.
+6. Design decisions, linking to the decision records.
+7. Governance section.
+8. Production translation: how each part maps to Azure Data Factory, SQL Server or Fabric, and Power BI, and what changes at NHS scale.
+9. Limitations and next steps.
+10. CI badge and a link to the published dbt docs.
+
+**Architecture decision records (ADRs)**: short files in `docs/adr/`, one per decision: ELT over ETL, Postgres, dbt, Dagster over Airflow, incremental lookback window, null versus zero for suppressed values, plus the ones written from the natural key exploration (fact grain, natural key, duplicate quarantine, site and board lookup sources). Each one covers the context, the decision, the alternatives and the consequences. Interviewers often ask "why" questions, and these are your prepared answers.
+
+**Makefile targets**: `up`, `down`, `ingest`, `dbt-build`, `test`, `lint`, `docs`, `reset`. One command per job means anyone can run your project.
+
+### Repository layout
+
+Repository name: `scotland-ae-data-platform` on GitHub under `jaysmart001`.
+
+```
+scotland-ae-data-platform/
+  README.md
+  Makefile
+  docker-compose.yml          # postgres, dagster, metabase
+  .env.example
+  .pre-commit-config.yaml
+  pyproject.toml              # deps, ruff, mypy, pytest config
+  .github/workflows/ci.yml
+  infra/
+    postgres/init/            # schemas, roles, grants (SQL)
+  ingestion/
+    ae_pipeline/
+      config.py
+      ckan_client.py          # session, pagination, retries
+      landing.py              # write raw responses to landing zone
+      validate.py             # pydantic/pandera schemas, quarantine
+      load.py                 # upsert into raw, row hashes
+      audit.py                # pipeline_runs writes
+      cli.py
+    tests/
+      fixtures/               # saved API responses
+      test_ckan_client.py
+      test_validate.py
+      test_load_integration.py
+  transform/                  # dbt project
+    dbt_project.yml
+    packages.yml
+    models/
+      staging/
+      intermediate/
+      marts/
+    snapshots/
+    macros/
+    tests/                    # singular SQL tests
+  orchestration/
+    dagster_project/          # assets, schedules, sensors
+  dashboards/                 # exported Metabase definitions
+  docs/
+    adr/
+    architecture.md
+    data_dictionary.md
+    images/
+  data/landing/                # git-ignored
+```
+
+## Build order
+
+Version 1 is a complete, working, tested platform. Version 2 adds the depth a senior reviewer looks for. Both are planned here. Expect version 1 to take about five days and version 2 another five to seven.
+
+### Version 1
+
+**Foundations**
+- [ ] GitHub repository with an Issue for each task, a simple project board, and pull requests linked to issues
+- [ ] pyproject.toml, pre-commit, .env.example, Makefile, and a LICENSE file for your own code
+- [ ] A Dockerfile for the ingestion and dbt code, so the whole pipeline runs in containers
+- [ ] Docker Compose with the warehouse Postgres, plus separate metadata databases for Dagster and Metabase (never the warehouse, never the reporter role)
+- [ ] Init scripts for schemas, roles and grants
+
+**Ingestion**
+- [ ] Confirm resource IDs for the weekly A&E data and the three lookups. Done for the A&E data, the site lookup and the health board lookup (see Sources table); the NRS population lookup is still to be confirmed
+- [x] Read the data dictionary and confirm the natural key with a duplicate check, before writing the upsert. Done: `exploration/01_natural_key_check.py`, see ADRs 0001-0005
+- [ ] Check whether `resource_show` returns `last_modified` or only `metadata_modified`. Use the API for incremental change checks and the CSV download for full reloads, and record the choice in a decision record. Verified: `resource_show` returns `last_modified` directly for this resource; the decision record is still to be written
+- [ ] CKAN client with pagination, timeouts and retries
+- [ ] Landing zone writes, validation and quarantine
+- [ ] Idempotent upsert into raw on the confirmed key (with its unique constraint), updating only rows whose hash changed and setting `_updated_at`
+- [ ] `audit.pipeline_runs` table, with the ingestion reconciliation check (extracted = loaded + rejected)
+- [ ] Unit tests for the client and validation
+
+**Modelling**
+- [ ] dbt project and sources, with freshness on `_updated_at` (warn after 8 days, error after 15)
+- [ ] Confirm which `dbt_expectations` package is maintained on dbt Hub and pin its version
+- [ ] Staging models for all four sources, written as portable SQL with dbt cross-database macros
+- [ ] `dim_date`, plus `dim_site` and `dim_health_board` as Type 1 (current values only), and `fct_ed_weekly` with surrogate keys. State in the grain documentation that `dim_date` is daily and the weekly fact joins on the week-ending date only
+- [ ] Fallback rule: if dbt is blocking you by lunchtime on day 2, switch to ordered SQL files and keep going
+
+**Quality and analysis**
+- [ ] Generic, package and singular tests
+- [ ] Transformation reconciliation: attendances in raw equal attendances in the fact, per week
+- [ ] Year-on-year rule, decided before building it: same ISO week or 364 days earlier, with 53-week years handled, recorded in a decision record
+- [ ] Population rule: latest available year, stored as `population_year` in the mart and shown on the dashboard
+- [ ] Analysis marts with LAG, rolling windows, year-on-year and rates per 100,000. Rolling shares are rolling counts divided by rolling counts, never an average of weekly percentages
+- [ ] Incremental fact model driven by `_updated_at`, with an 8-week lookback as a safety net
+
+**Automation**
+- [ ] GitHub Actions CI: ruff, mypy, sqlfluff with the jinja templater, unit tests, Postgres service, ingest fixtures, dbt build (no freshness check in CI)
+- [ ] Dagster assets and weekly schedule
+- [ ] Metabase pages for the Scotland overview and board comparison, with definitions exported through the API
+
+**Documentation**
+- [ ] README with all ten parts, Mermaid diagrams and screenshots
+- [ ] Open Government Licence attribution in the README and on the dashboard: "Contains public sector information licensed under the Open Government Licence v3.0", naming Public Health Scotland as the source
+- [ ] Governance section and production translation to the Microsoft stack
+- [ ] At least four decision records
+- [ ] Data dictionary for the marts
+- [ ] Clean run from a fresh clone, following only the README
+
+### Version 2
+
+- [ ] dbt unit tests (dbt 1.8 or later) for `mart_trends`: fixed input rows and expected output for LAG, rolling windows and year-on-year logic
+- [ ] Model contracts on every mart, enforcing column names and data types
+- [ ] Upgrade `dim_site` and `dim_health_board` to SCD Type 2: rebuild past board changes from the lookup's 2014 and 2019 code columns, and use dbt snapshots to capture changes from now on
+- [ ] README list of exact Microsoft equivalents: `ON CONFLICT` to `MERGE`, dbt-postgres to dbt-sqlserver or dbt-fabric, Dagster to Azure Data Factory or Fabric pipelines
+- [ ] testcontainers integration test, including the idempotency check
+- [ ] Dagster sensors, failure alerts and backfills by week partition
+- [ ] dbt run results parsed into the audit schema, plus the pipeline health page
+- [ ] Documented `EXPLAIN ANALYZE` tuning example
+- [ ] dbt docs published to GitHub Pages
+- [ ] Tableau Public version of one dashboard page
+- [ ] Optional: deploy to a cloud free tier with Terraform
+
+If time runs short, cut in this order: dashboard polish, then Dagster (keep `make run`), then CI. Never cut the tests, the data model or the README.
+
+## Definition of done
+
+The project is finished when all of these are true:
+
+- [ ] A fresh clone runs end to end with `make up` and `make run`, following only the README
+- [ ] Running the pipeline twice changes nothing (idempotent)
+- [ ] All dbt tests pass, and at least one test was seen to catch a real data problem
+- [ ] The CI badge is green
+- [ ] Every model and column is documented, with the grain stated for each fact table
+- [ ] Every design choice has a reason you can explain without notes
+
+CV line once version 1 is done (adjust to what you actually built, and only mention SCD Type 2 once version 2 is done):
+
+> Built an end-to-end ELT data platform for NHS Scotland Emergency Department open data: Python ingestion from the PHS CKAN API with idempotent upserts and quarantine of invalid rows, a dbt star schema in PostgreSQL with automated data quality and reconciliation tests, CI on GitHub Actions, and Metabase dashboards.
+
+### Interview questions to prepare for
+
+- What is the grain of your fact table, and why did you choose it?
+- How do you make sure a rerun doesn't duplicate data?
+- PHS revised last month's figures. What happens in your pipeline?
+- Why ELT and not ETL?
+- Why store counts instead of percentages?
+- What is a slowly changing dimension, and where did you use one?
+- A test failed in production overnight. Walk me through what you do.
+- How would you move this onto Azure Data Factory and SQL Server?
+- What would change if this were patient-level data?
+- Which query was slow, and how did you speed it up?
+
+### Sources
+
+- Weekly A&E Activity and Waiting Times, Public Health Scotland open data
+- Weekly A&E resource and data dictionary
+- PHS A&E activity: release schedule and caveats
