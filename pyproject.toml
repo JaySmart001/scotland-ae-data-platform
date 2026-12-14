@@ -1,0 +1,9 @@
+[project]
+name = "scotland-ae-data-platform"
+version = "0.1.0"
+description = "Exploration and ingestion for the Scottish A&E data platform"
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.31",
+    "duckdb>=1.0",
+]
