@@ -1,9 +1,54 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []
+
 [project]
 name = "scotland-ae-data-platform"
 version = "0.1.0"
-description = "Exploration and ingestion for the Scottish A&E data platform"
+description = "End-to-end ELT data platform for NHS Scotland A&E open data"
 requires-python = ">=3.11"
 dependencies = [
     "requests>=2.31",
     "duckdb>=1.0",
+    "psycopg[binary]>=3.1",
+    "pydantic>=2.5",
+    "tenacity>=8.2",
+    "python-dotenv>=1.0",
 ]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "sqlfluff>=3.0",
+    "sqlfluff-templater-dbt>=3.0",
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "responses>=0.25",
+    "pre-commit>=3.7",
+    "types-requests>=2.31",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+
+[[tool.mypy.overrides]]
+module = "duckdb.*"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["ingestion/tests"]
+
+[tool.coverage.run]
+source = ["ingestion/ae_pipeline"]

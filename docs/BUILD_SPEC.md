@@ -347,11 +347,11 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 ### Version 1
 
 **Foundations**
-- [ ] GitHub repository with an Issue for each task, a simple project board, and pull requests linked to issues
-- [ ] pyproject.toml, pre-commit, .env.example, Makefile, and a LICENSE file for your own code
-- [ ] A Dockerfile for the ingestion and dbt code, so the whole pipeline runs in containers
-- [ ] Docker Compose with the warehouse Postgres, plus separate metadata databases for Dagster and Metabase (never the warehouse, never the reporter role)
-- [ ] Init scripts for schemas, roles and grants
+- [ ] GitHub repository with an Issue for each task, a simple project board, and pull requests linked to issues. Repository created (public, `jaysmart001/scotland-ae-data-platform`) with branches and PRs in use; issues and a project board are still to be added
+- [x] pyproject.toml, pre-commit, .env.example, Makefile, and a LICENSE file for your own code
+- [x] A Dockerfile for the ingestion and dbt code, so the whole pipeline runs in containers. Verified: builds cleanly and installs all runtime dependencies
+- [x] Docker Compose with the warehouse Postgres, plus separate metadata databases for Dagster and Metabase (never the warehouse, never the reporter role). Verified: all three containers start healthy; the Dagster and Metabase app containers themselves are added in the Automation and Serving layer tasks
+- [x] Init scripts for schemas, roles and grants. Verified against a live container: loader can write raw/audit, transformer reads raw via default privileges but cannot write it, transformer writes the dbt schemas, reporter reads marts via default privileges but cannot touch raw or write marts
 
 **Ingestion**
 - [ ] Confirm resource IDs for the weekly A&E data and the three lookups. Done for the A&E data, the site lookup and the health board lookup (see Sources table); the NRS population lookup is still to be confirmed

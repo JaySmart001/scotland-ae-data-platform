@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, cast
 
 import duckdb
 import requests
@@ -60,11 +61,11 @@ CANDIDATE_KEYS = [
 ]
 
 
-def fetch_resource_metadata(resource_id: str) -> dict:
+def fetch_resource_metadata(resource_id: str) -> dict[str, Any]:
     url = f"{CKAN_BASE_URL}/api/3/action/resource_show"
     response = requests.get(url, params={"id": resource_id}, timeout=30)
     response.raise_for_status()
-    return response.json()["result"]
+    return cast(dict[str, Any], response.json()["result"])
 
 
 def download_csv(download_url: str, destination: Path) -> Path:
@@ -102,9 +103,7 @@ def describe_csv(con: duckdb.DuckDBPyConnection, csv_path: Path) -> None:
     print(f"Latest week ending: {latest_week}")
 
 
-def test_candidate_keys(
-    con: duckdb.DuckDBPyConnection, candidate_keys: list[list[str]]
-) -> None:
+def test_candidate_keys(con: duckdb.DuckDBPyConnection, candidate_keys: list[list[str]]) -> None:
     print("\nNatural key candidates (GROUP BY ... HAVING COUNT(*) > 1):")
     smallest_unique_key: list[str] | None = None
 
@@ -169,7 +168,8 @@ def test_candidate_keys(
 def check_attendance_categories(con: duckdb.DuckDBPyConnection) -> None:
     print("\n--- AttendanceCategory: distinct values and row counts ---")
     for category, n_rows in con.execute(
-        "SELECT AttendanceCategory, count(*) FROM ae_weekly GROUP BY AttendanceCategory ORDER BY count(*) DESC"
+        "SELECT AttendanceCategory, count(*) FROM ae_weekly "
+        "GROUP BY AttendanceCategory ORDER BY count(*) DESC"
     ).fetchall():
         print(f"  {category!r}: {n_rows:,} rows")
 
@@ -220,8 +220,10 @@ def check_attendance_categories(con: duckdb.DuckDBPyConnection) -> None:
             SELECT
                 WeekEndingDate,
                 TreatmentLocation,
-                sum(CASE WHEN AttendanceCategory = 'All' THEN NumberOfAttendancesEpisode END) AS all_attendances,
-                sum(CASE WHEN AttendanceCategory != 'All' THEN NumberOfAttendancesEpisode END) AS non_all_attendances
+                sum(CASE WHEN AttendanceCategory = 'All' THEN NumberOfAttendancesEpisode END)
+                    AS all_attendances,
+                sum(CASE WHEN AttendanceCategory != 'All' THEN NumberOfAttendancesEpisode END)
+                    AS non_all_attendances
             FROM ae_weekly
             GROUP BY WeekEndingDate, TreatmentLocation
             HAVING count(DISTINCT AttendanceCategory) > 1
@@ -288,7 +290,10 @@ def check_department_type_stability(con: duckdb.DuckDBPyConnection) -> None:
         print("  No. Every TreatmentLocation has exactly one DepartmentType value across the whole history.")
         return
 
-    print(f"  Yes. {len(changing_sites)} TreatmentLocation(s) have more than one DepartmentType value over time:")
+    print(
+        f"  Yes. {len(changing_sites)} TreatmentLocation(s) have more than one "
+        "DepartmentType value over time:"
+    )
     for (treatment_location,) in changing_sites:
         print(f"    {treatment_location}:")
         for department_type, first_week, last_week, n_rows in con.execute(
@@ -347,7 +352,7 @@ def show_g405h_anomaly(con: duckdb.DuckDBPyConnection) -> None:
         """
     ).fetchall()
     for row in rows:
-        for column_name, value in zip(columns, row):
+        for column_name, value in zip(columns, row, strict=True):
             print(f"    {column_name}: {value}")
         print()
 
@@ -357,7 +362,7 @@ def check_measure_nulls(con: duckdb.DuckDBPyConnection) -> None:
     for column_name in MEASURE_COLUMNS:
         n_null, n_blank = con.execute(
             f'SELECT count(*) FILTER (WHERE "{column_name}" IS NULL), '
-            f'count(*) FILTER (WHERE CAST("{column_name}" AS VARCHAR) = \'\') '
+            f"count(*) FILTER (WHERE CAST(\"{column_name}\" AS VARCHAR) = '') "
             f"FROM ae_weekly"
         ).fetchone()
         print(f"  {column_name}: {n_null:,} null, {n_blank:,} blank string")
@@ -375,13 +380,17 @@ def check_attendance_arithmetic(con: duckdb.DuckDBPyConnection) -> None:
           AND NumberWithin4HoursEpisode + NumberOver4HoursEpisode != NumberOfAttendancesEpisode
         """
     ).fetchone()[0]
-    print(f"  Rows where NumberWithin4HoursEpisode + NumberOver4HoursEpisode != NumberOfAttendancesEpisode: {mismatches:,}")
+    print(
+        "  Rows where NumberWithin4HoursEpisode + NumberOver4HoursEpisode != "
+        f"NumberOfAttendancesEpisode: {mismatches:,}"
+    )
     if mismatches:
         print("  Examples:")
         for row in con.execute(
             """
             SELECT strptime(CAST(WeekEndingDate AS VARCHAR), '%Y%m%d')::DATE, TreatmentLocation,
-                   AttendanceCategory, NumberOfAttendancesEpisode, NumberWithin4HoursEpisode, NumberOver4HoursEpisode
+                   AttendanceCategory, NumberOfAttendancesEpisode,
+                   NumberWithin4HoursEpisode, NumberOver4HoursEpisode
             FROM ae_weekly
             WHERE NumberOfAttendancesEpisode IS NOT NULL
               AND NumberWithin4HoursEpisode IS NOT NULL
@@ -412,7 +421,8 @@ def check_wait_band_ordering(con: duckdb.DuckDBPyConnection) -> None:
         for row in con.execute(
             """
             SELECT strptime(CAST(WeekEndingDate AS VARCHAR), '%Y%m%d')::DATE, TreatmentLocation,
-                   AttendanceCategory, NumberOver4HoursEpisode, NumberOver8HoursEpisode, NumberOver12HoursEpisode
+                   AttendanceCategory, NumberOver4HoursEpisode,
+                   NumberOver8HoursEpisode, NumberOver12HoursEpisode
             FROM ae_weekly
             WHERE NumberOver4HoursEpisode IS NOT NULL
               AND NumberOver8HoursEpisode IS NOT NULL
@@ -429,7 +439,8 @@ def show_g405h_neighbouring_weeks(con: duckdb.DuckDBPyConnection) -> None:
     print("\n--- (d) G405H weekly 'All' attendances, 8 weeks either side of 2015-05-03 ---")
     for week_ending, attendances in con.execute(
         """
-        SELECT strptime(CAST(WeekEndingDate AS VARCHAR), '%Y%m%d')::DATE AS week_ending, NumberOfAttendancesEpisode
+        SELECT strptime(CAST(WeekEndingDate AS VARCHAR), '%Y%m%d')::DATE AS week_ending,
+               NumberOfAttendancesEpisode
         FROM ae_weekly
         WHERE TreatmentLocation = 'G405H'
           AND AttendanceCategory = 'All'
@@ -438,7 +449,11 @@ def show_g405h_neighbouring_weeks(con: duckdb.DuckDBPyConnection) -> None:
         ORDER BY week_ending
         """
     ).fetchall():
-        marker = "  <-- the anomalous week (two rows, shown separately)" if str(week_ending) == "2015-05-03" else ""
+        marker = (
+            "  <-- the anomalous week (two rows, shown separately)"
+            if str(week_ending) == "2015-05-03"
+            else ""
+        )
         print(f"  {week_ending}: {attendances:,}{marker}")
 
 
@@ -478,7 +493,10 @@ def check_percentage_recomputation(con: duckdb.DuckDBPyConnection) -> None:
             WHERE NumberOfAttendancesEpisode > 0
               AND NumberWithin4HoursEpisode IS NOT NULL
               AND PercentageWithin4HoursEpisode IS NOT NULL
-              AND abs(100.0 * NumberWithin4HoursEpisode / NumberOfAttendancesEpisode - PercentageWithin4HoursEpisode) > 0.1
+              AND abs(
+                    100.0 * NumberWithin4HoursEpisode / NumberOfAttendancesEpisode
+                    - PercentageWithin4HoursEpisode
+                  ) > 0.1
             LIMIT 10
             """
         ).fetchall():
@@ -495,7 +513,7 @@ def check_g405h_in_hospital_lookup() -> None:
     for line in lines[1:]:
         if line.startswith("G405H,"):
             fields = line.split(",")
-            for column_name, value in zip(header, fields):
+            for column_name, value in zip(header, fields, strict=True):
                 print(f"  {column_name}: {value}")
             return
     print("  G405H not found in the hospital lookup.")
@@ -526,11 +544,17 @@ def check_sites_missing_from_hospital_lookup(con: duckdb.DuckDBPyConnection) -> 
     ).fetchall()
 
     missing = [row for row in site_stats if row[0] not in current_hospital_codes]
-    print(f"  {len(site_stats)} distinct TreatmentLocation codes in ae_weekly; {len(missing)} not in the current hospital lookup:")
+    print(
+        f"  {len(site_stats)} distinct TreatmentLocation codes in ae_weekly; "
+        f"{len(missing)} not in the current hospital lookup:"
+    )
     for treatment_location, first_week, last_week, total_attendances in missing:
         print(f"    {treatment_location}: {first_week} to {last_week}, {total_attendances:,} attendances")
 
-    print(f"\n  Checking the '{AE_SITES_LOOKUP_RESOURCE_ID}' NHS Scotland Accident & Emergency Sites lookup instead,")
+    print(
+        f"\n  Checking the '{AE_SITES_LOOKUP_RESOURCE_ID}' NHS Scotland Accident & "
+        "Emergency Sites lookup instead,"
+    )
     print("  found by searching the PHS CKAN catalogue for a historical/closed sites resource:")
     ae_sites = {row["TreatmentLocationCode"]: row for row in fetch_lookup_rows(AE_SITES_LOOKUP_RESOURCE_ID)}
     status_counts: dict[str, int] = {}
@@ -539,12 +563,17 @@ def check_sites_missing_from_hospital_lookup(con: duckdb.DuckDBPyConnection) -> 
     print(f"  {len(ae_sites)} sites in this lookup, by status: {status_counts}")
 
     still_missing = [row for row in missing if row[0] not in ae_sites]
-    print(f"\n  Of the {len(missing)} codes missing from the current hospital lookup, "
-          f"{len(missing) - len(still_missing)} are covered by the A&E sites lookup (open or closed):")
+    print(
+        f"\n  Of the {len(missing)} codes missing from the current hospital lookup, "
+        f"{len(missing) - len(still_missing)} are covered by the A&E sites lookup (open or closed):"
+    )
     for treatment_location, *_ in missing:
         if treatment_location in ae_sites:
             site = ae_sites[treatment_location]
-            print(f"    {treatment_location} ({site['Status']}): {site['TreatmentLocationName']}. {site['Comments']}")
+            print(
+                f"    {treatment_location} ({site['Status']}): "
+                f"{site['TreatmentLocationName']}. {site['Comments']}"
+            )
     if still_missing:
         print(f"\n  Still not covered by either lookup: {[row[0] for row in still_missing]}")
     else:
@@ -606,7 +635,7 @@ def main() -> None:
     print(f"Download URL: {download_url}")
     print(f"last_modified: {last_modified}")
 
-    batch_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    batch_date = datetime.now(UTC).strftime("%Y-%m-%d")
     csv_path = LANDING_DIR / f"{batch_date}.csv"
     print(f"\nDownloading full CSV to {csv_path}...")
     download_csv(download_url, csv_path)
