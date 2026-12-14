@@ -2,8 +2,8 @@
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-packages = []
+[tool.setuptools.packages.find]
+where = ["ingestion"]
 
 [project]
 name = "scotland-ae-data-platform"
@@ -21,10 +21,9 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "ruff>=0.6",
-    "mypy>=1.10",
-    "sqlfluff>=3.0",
-    "sqlfluff-templater-dbt>=3.0",
+    "ruff>=0.17",
+    "mypy>=2.4",
+    "sqlfluff>=4.6",
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "responses>=0.25",

@@ -9,7 +9,7 @@ services:
       TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
       REPORTER_PASSWORD: ${REPORTER_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d
@@ -49,9 +49,17 @@ services:
 
   ingestion:
     build: .
-    env_file: .env
     environment:
       POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      # Ingestion (load.py) connects as loader; dbt connects as
+      # transformer. Neither the ingestion container nor dbt ever sees
+      # POSTGRES_PASSWORD (the superuser) or REPORTER_PASSWORD (Metabase
+      # only), so a compromised container can't reach beyond its own role.
+      LOADER_PASSWORD: ${LOADER_PASSWORD}
+      TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
+      CKAN_BASE_URL: ${CKAN_BASE_URL}
     volumes:
       - .:/app
     depends_on:

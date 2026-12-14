@@ -24,4 +24,4 @@ lint:
 	mypy .
 
 docs:
-	cd transform && dbt docs generate
+	docker compose run --rm ingestion bash -c "cd transform && dbt docs generate"
