@@ -78,15 +78,24 @@ jobs:
       # docker-compose Postgres step 4 starts below, so ordering between
       # them doesn't matter.
       #
-      # TESTCONTAINERS_RYUK_DISABLED: a real failure first surfaced here,
-      # not a hypothetical one - testcontainers' own cleanup sidecar
-      # (Ryuk) killed the Postgres container seconds after creating it
-      # (exit 137, then "container is not running" on the readiness
-      # exec), only on the GitHub-hosted runner, never locally. This is
-      # a known Ryuk-on-CI failure mode, not this project's bug. Disabling
-      # Ryuk is safe here specifically because the runner's whole VM
-      # (containers included) is destroyed at the end of the job anyway -
-      # there's nothing left over for Ryuk to have protected against.
+      # A real failure surfaced here on the actual GitHub runner, never
+      # locally: the testcontainers Postgres died (exit 137, then a 409
+      # "container is not running" on the readiness exec) before the
+      # readiness check ever passed. Two mitigations, both cheap and
+      # safe regardless of which one is the real cause:
+      # - Pre-pull postgres:16 as its own step, so image-pull time (a
+      #   likely contributor - a slow or memory-heavy pull competing
+      #   with the 120s readiness window) happens before testcontainers
+      #   starts timing anything, with its own clear pass/fail signal.
+      # - TESTCONTAINERS_RYUK_DISABLED: testcontainers' own cleanup
+      #   sidecar (Ryuk) is a plausible source of an early, unexpected
+      #   kill on an environment it hasn't run on before. Disabling it
+      #   is safe specifically in CI, not in general: the whole runner
+      #   VM, containers included, is destroyed at the end of the job
+      #   regardless, so there's nothing left over for Ryuk to have
+      #   protected against. Confirmed this alone did not fully fix it -
+      #   kept anyway since it removes one variable and costs nothing.
+      - run: docker pull postgres:16
       - run: uv run pytest --cov=ae_pipeline --cov-report=term-missing
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
