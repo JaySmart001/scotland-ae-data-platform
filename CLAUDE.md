@@ -7,3 +7,4 @@
 - Never commit secrets. Settings go in .env, with names listed in .env.example.
 - Do not use em dashes in any docs or comments.
 - Never merge pull requests or push to main. Only open pull requests for review; the human merges.
+- To retrigger a CI run, use `gh run rerun <run-id>` (add `--failed` to retry only the failed jobs) or `gh workflow run ci.yml --ref <branch>`. Never push a commit (even an empty one) to main just to retrigger a workflow.
