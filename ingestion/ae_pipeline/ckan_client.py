@@ -35,6 +35,12 @@ class _BoundedRetry(Retry):
     single retry wait. respect_retry_after_header otherwise sleeps for
     whatever the server sends, and a misconfigured or hostile server
     sending an hour-long value would stall a scheduled run for an hour.
+
+    The cap bounds each wait, not the run: if the server asks for longer
+    than max_retry_after, this waits max_retry_after and retries anyway
+    (rather than failing immediately), and may hit the same 429 again.
+    total still bounds the number of attempts, so a server that never
+    relents still fails eventually rather than retrying forever.
     """
 
     def __init__(self, *args: Any, max_retry_after: float = 30.0, **kwargs: Any) -> None:
@@ -149,6 +155,7 @@ class CKANClient:
         """
         destination.parent.mkdir(parents=True, exist_ok=True)
         temp_path = destination.with_name(destination.name + ".part")
+        succeeded = False
 
         try:
             with self.session.get(download_url, stream=True, timeout=self._timeout) as response:
@@ -159,7 +166,7 @@ class CKANClient:
                 with temp_path.open("wb") as f:
                     # iter_content itself raises on a genuine mid-stream
                     # drop (requests detects the gap against Content-Length
-                    # and raises ChunkedEncodingError) - the except below
+                    # and raises ChunkedEncodingError) - the finally below
                     # covers that, not just the explicit check after it.
                     for chunk in response.iter_content(chunk_size=1024 * 1024):
                         f.write(chunk)
@@ -170,9 +177,13 @@ class CKANClient:
                         f"Downloaded {bytes_written} bytes from {download_url}, "
                         f"expected {expected_size} (Content-Length)"
                     )
-        except Exception:
-            temp_path.unlink(missing_ok=True)
-            raise
+            succeeded = True
+        finally:
+            # finally, not except Exception: a Ctrl-C (KeyboardInterrupt)
+            # during the download is not an Exception subclass, and must
+            # still clean up the temp file rather than leave it behind.
+            if not succeeded:
+                temp_path.unlink(missing_ok=True)
 
         temp_path.rename(destination)
         return destination
