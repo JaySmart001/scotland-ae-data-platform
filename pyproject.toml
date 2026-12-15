@@ -20,6 +20,16 @@ dependencies = [
     "pydantic>=2.5",
     "pydantic-settings>=2.1",
     "python-dotenv>=1.0",
+    # Exact-pinned, not a lower bound like the deps above: dbt's own
+    # compatibility matrix (core/adapter/package versions) breaks across
+    # minor versions often enough that a loose pin risks a silent
+    # resolution drift the moment the shared image rebuilds. dbt-core
+    # itself is deliberately not pinned here: pinning it to the 1.11.x
+    # line conflicted with mypy's pathspec requirement (a real resolver
+    # error, not a hypothetical one) - dbt-postgres's own dependency on
+    # dbt-core resolves to a compatible version instead, pinned exactly
+    # in uv.lock either way.
+    "dbt-postgres==1.11.0",
 ]
 
 [dependency-groups]
@@ -46,6 +56,7 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
+exclude = ["transform/dbt_packages/"]
 
 [[tool.mypy.overrides]]
 module = "duckdb.*"

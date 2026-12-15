@@ -1,0 +1,9 @@
+packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.4.2
+  # calogica/dbt_expectations is unmaintained; dbt Hub itself redirects
+  # to this fork (confirmed via the Hub API - calogica's listing has
+  # "redirectnamespace": "metaplane"). metaplane/dbt_expectations is the
+  # maintained package as of writing.
+  - package: metaplane/dbt_expectations
+    version: 0.10.10

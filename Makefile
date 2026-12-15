@@ -16,7 +16,7 @@ ingest:
 	docker compose run --rm ingestion python -m ae_pipeline.ingest --source ae_weekly
 
 dbt-build:
-	docker compose run --rm dbt bash -c "cd transform && dbt build"
+	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt build"
 
 test:
 	pytest
@@ -27,4 +27,4 @@ lint:
 	mypy .
 
 docs:
-	docker compose run --rm dbt bash -c "cd transform && dbt docs generate"
+	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt docs generate"

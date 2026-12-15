@@ -1,0 +1,114 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: Grain is one calendar day. Type 1, generated from a date spine.
+    columns:
+      - name: date_key
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_site
+    description: Grain is one site (Type 1 - current values only). Source is the A&E Sites lookup, not the generic hospital-codes lookup (ADR 0005).
+    columns:
+      - name: site_key
+        data_tests:
+          - unique
+          - not_null
+      - name: site_code
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_health_board
+    description: Grain is one board (Type 1 - current values only; superseded pre-2019 codes excluded).
+    columns:
+      - name: board_key
+        data_tests:
+          - unique
+          - not_null
+      - name: board_code
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_attendance_category
+    description: Grain is one loaded category (Unplanned, New planned). 'All' is never a row here (ADR 0001).
+    columns:
+      - name: attendance_category_key
+        data_tests:
+          - unique
+          - not_null
+
+  - name: fct_ed_weekly
+    description: >
+      Grain is (site, week ending, attendance category) - the confirmed
+      natural key (ADR 0002). Excludes attendance_category='All' (ADR
+      0001). Incremental, driven by _updated_at with an 8-week lookback.
+    columns:
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: site_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_site')
+                field: site_key
+      - name: board_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_health_board')
+                field: board_key
+      - name: attendance_category_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_attendance_category')
+                field: attendance_category_key
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - week_ending
+              - treatment_location
+              - attendance_category
+
+  - name: fct_board_population
+    description: >
+      Grain is (board, year). Excludes hb='S92000003' (Scotland) and
+      sex in ('Male', 'Female') - both totals of what's kept, not peers
+      (ADR 0007).
+    columns:
+      - name: board_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_health_board')
+                field: board_key
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - board_key
+              - population_year
+
+  - name: mart_board_weekly
+    description: Board totals per week, share within 4 hours computed from the summed counts.
+    columns:
+      - name: board_key
+        data_tests:
+          - not_null
+      - name: week_ending
+        data_tests:
+          - not_null

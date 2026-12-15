@@ -154,7 +154,7 @@ Create these in a versioned SQL init script, so the setup is reproducible.
 
 ### Model layers
 
-- **Sources** (`sources.yml`): declare every raw table with descriptions. Measure freshness on `_updated_at`, set explicitly as `loaded_at_field`: warn after 8 days, error after 15. Because unchanged rows are never rewritten, `_updated_at` only moves when new or revised data lands, so this checks that new data has arrived. Whether the pipeline ran at all is covered by the audit table. Measuring on `week_ending` would warn most of the week, because the latest week is normally 9 to 16 days old given PHS's 9 day lag. Record the choice in a decision record.
+- **Sources** (`sources.yml`): declare every raw table with descriptions. Measure freshness on `_ingested_at`, set explicitly as `loaded_at_field`: warn after 8 days, error after 15. `_ingested_at` is set once on first insert and never touched again, so it moves exactly when a genuinely new row (a new week) lands; `_updated_at` also moves on a revision to an old row with no new week involved, which would mask a stalled pipeline that's only reprocessing old data. See [ADR 0008](adr/0008-freshness-field.md). Whether the pipeline ran at all is covered by the audit table. Measuring on `week_ending` would warn most of the week, because the latest week is normally 9 to 16 days old given PHS's 9 day lag.
 - **Staging** (`stg_*`, materialised as views): one model per source. Rename to snake_case, cast types, parse dates, trim strings, standardise codes. No joins and no business logic here. `stg_ae_weekly` drops the three `Percentage*` columns from the source; marts recompute shares from the counts (additive measures), and a singular test checks the recomputed share against PHS's own percentage within rounding.
 - Portable SQL from the start: use dbt cross-database macros (for example `dbt.dateadd`, `dbt.datediff`, `dbt.safe_cast`) instead of Postgres-only syntax such as `::` casts, `DISTINCT ON` and `FILTER (WHERE ...)`, so the models move to SQL Server or Fabric without rewrites.
 - Override `generate_schema_name` in a project macro so dbt uses `staging`, `intermediate` and `marts` exactly. dbt's default macro concatenates the target schema with a custom schema config (for example `staging_marts`) and tries to `CREATE SCHEMA` for it; `transformer` only has `USAGE, CREATE` on the six schemas `infra/postgres/init/01_schemas.sql` creates, so an uncustomised run fails with "permission denied" the first time a model sets a custom schema.
@@ -177,7 +177,7 @@ Create these in a versioned SQL init script, so the setup is reproducible.
 | Component reconciliation | For every site-week, the sum of `Unplanned` and `New planned` attendances in `fct_ed_weekly` equals the `All` row in staging, so the fact's derived totals are checked against PHS's own published total |
 | Ingestion reconciliation | Rows extracted equal rows loaded to raw plus rows rejected, per batch, checked from the audit table |
 | Transformation reconciliation | Total attendances in raw equal the total in `fct_ed_weekly` for each week, so nothing was lost or duplicated in transformation |
-| Freshness | dbt source freshness on `_updated_at`, in scheduled runs only, never in CI |
+| Freshness | dbt source freshness on `_ingested_at`, in scheduled runs only, never in CI (see [ADR 0008](adr/0008-freshness-field.md)) |
 
 Set severity: `warn` for checks that shouldn't stop the pipeline, and `error` for those that should. Note each decision.
 
@@ -367,19 +367,19 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 - [x] Unit tests for the client and validation
 
 **Modelling**
-- [ ] dbt project and sources, with freshness on `_updated_at` (warn after 8 days, error after 15)
-- [ ] Confirm which `dbt_expectations` package is maintained on dbt Hub and pin its version
-- [ ] Staging models for all four sources, written as portable SQL with dbt cross-database macros
-- [ ] `dim_date`, plus `dim_site` and `dim_health_board` as Type 1 (current values only), and `fct_ed_weekly` with surrogate keys. State in the grain documentation that `dim_date` is daily and the weekly fact joins on the week-ending date only
+- [x] dbt project and sources, with freshness on `_ingested_at` (warn after 8 days, error after 15) - see [ADR 0008](adr/0008-freshness-field.md)
+- [x] Confirm which `dbt_expectations` package is maintained on dbt Hub and pin its version. `calogica/dbt_expectations` is archived; `metaplane/dbt_expectations` is the maintained fork, pinned at 0.10.10
+- [x] Staging models for all four sources, written as portable SQL with dbt cross-database macros
+- [x] `dim_date`, plus `dim_site` and `dim_health_board` as Type 1 (current values only), and `fct_ed_weekly` with surrogate keys. State in the grain documentation that `dim_date` is daily and the weekly fact joins on the week-ending date only
 - [ ] Fallback rule: if dbt is blocking you by lunchtime on day 2, switch to ordered SQL files and keep going
 
 **Quality and analysis**
-- [ ] Generic, package and singular tests
-- [ ] Transformation reconciliation: attendances in raw equal attendances in the fact, per week
+- [x] Generic, package and singular tests
+- [x] Transformation reconciliation: attendances in raw equal attendances in the fact, per week
 - [ ] Year-on-year rule, decided before building it: same ISO week or 364 days earlier, with 53-week years handled, recorded in a decision record
-- [ ] Population rule: latest available year, stored as `population_year` in the mart and shown on the dashboard. Grain confirmed by exploration: natural key `(Year, HB, Sex)`, fact keeps `HB != 'S92000003' AND Sex = 'All'` only - see [ADR 0007](adr/0007-population-grain.md)
+- [ ] Population rule: latest available year, stored as `population_year` in the mart and shown on the dashboard. `fct_board_population` carries `population_year` through (grain confirmed by exploration: natural key `(Year, HB, Sex)`, fact keeps `HB != 'S92000003' AND Sex = 'All'` only - see [ADR 0007](adr/0007-population-grain.md)); `mart_rates` and the dashboard are still outstanding
 - [ ] Analysis marts with LAG, rolling windows, year-on-year and rates per 100,000. Rolling shares are rolling counts divided by rolling counts, never an average of weekly percentages
-- [ ] Incremental fact model driven by `_updated_at`, with an 8-week lookback as a safety net
+- [x] Incremental fact model driven by `_updated_at`, with an 8-week lookback as a safety net
 
 **Automation**
 - [ ] GitHub Actions CI: ruff, mypy, sqlfluff with the jinja templater, unit tests, Postgres service, ingest fixtures, dbt build (no freshness check in CI)
