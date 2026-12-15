@@ -41,7 +41,22 @@ CSV_DOWNLOAD_URL = "https://www.opendata.nhs.scot/dataset/.../download/weekly_ae
 
 @pytest.fixture(scope="module")
 def pg_settings() -> Generator[Settings, None, None]:
-    with PostgresContainer("postgres:16") as postgres:
+    # Explicit username/password/dbname, not PostgresContainer's own
+    # defaults: it falls back to os.environ.get("POSTGRES_PASSWORD", "test")
+    # - the same env var name this project's own Settings/docker-compose
+    # use for the real warehouse's superuser password, for an entirely
+    # unrelated throwaway test container. A real CI run surfaced this:
+    # the workflow sets POSTGRES_PASSWORD at job level (for the
+    # docker-compose Postgres steps), and while the secret backing it is
+    # still unset, that resolves to an empty string, not an absent
+    # variable - os.environ.get only returns its default for a key
+    # that's missing entirely, not one that's merely empty. The official
+    # postgres image then correctly refuses to start with an empty
+    # superuser password, which looked exactly like a container crash
+    # with no settings-related explanation anywhere in sight. Passing
+    # these explicitly removes the dependency on whatever this process's
+    # ambient environment happens to contain under the same name.
+    with PostgresContainer("postgres:16", username="test", password="test", dbname="test") as postgres:
         superuser_conn = psycopg.connect(
             host=postgres.get_container_host_ip(),
             port=postgres.get_exposed_port(5432),
