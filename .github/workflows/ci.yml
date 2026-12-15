@@ -3,6 +3,14 @@ name: CI
 on:
   push:
   pull_request:
+  # Lets `gh workflow run ci.yml --ref <branch>` start a genuinely fresh
+  # run on demand - the only reliable way to retry publish-docs cleanly.
+  # Re-running a failed job within an *existing* run re-uploads a second
+  # "github-pages" artifact alongside the first, and actions/deploy-pages
+  # then refuses to pick one ("Multiple artifacts... Artifact count is
+  # 2") - confirmed directly, twice, retrying this exact job. Only a
+  # brand new run, with its own single upload, avoids that.
+  workflow_dispatch:
 
 # A second push to the same branch/PR cancels whatever CI run is still
 # going for the one before it - no point finishing a check against code
