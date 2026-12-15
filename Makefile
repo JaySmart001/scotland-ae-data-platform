@@ -55,7 +55,21 @@ ingest-fixtures:
 		uv run python -m ae_pipeline.ingest --source population \
 	'
 
+# chmod a+w transform first: dbt writes dbt_packages/, target/, logs/
+# and .user.yml directly under transform/, which is bind-mounted from
+# the host - its real permissions at runtime are whatever the host
+# checkout has, not whatever the Dockerfile's build-time chown set (the
+# same shadowing this project's venv-vs-bind-mount bug hit earlier: a
+# build-time fix to a path a later bind mount covers has no runtime
+# effect). On a host where the checkout isn't owned by the same uid the
+# container's non-root appuser (1000) runs as - true on every Linux CI
+# runner tested so far, never true on Mac Docker Desktop, which maps
+# bind-mount permissions differently - appuser has no write bit on
+# transform/ at all, and dbt deps/build fails to create anything with
+# no obvious error. Cheap and idempotent: telling an already-writable
+# directory to stay writable is a no-op.
 dbt-build:
+	chmod -R a+w transform
 	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt build"
 
 test:
@@ -81,4 +95,5 @@ lint-sql:
 	cd transform && uv run dbt deps && uv run sqlfluff lint models tests macros
 
 docs:
+	chmod -R a+w transform
 	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt docs generate"

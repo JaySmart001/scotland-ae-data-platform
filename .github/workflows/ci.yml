@@ -143,23 +143,6 @@ jobs:
         if: failure()
         run: docker compose logs postgres
 
-      # Temporary diagnostic: make dbt-build failed with no output at all
-      # (not even a shell error) - exit code 2 from `docker compose run`,
-      # container reported Created but nothing after that. Isolating
-      # whether the container can run anything at all in this exact
-      # config before assuming it's specific to the dbt command. Remove
-      # once the real cause is found and fixed.
-      - name: Diagnose the dbt container directly
-        run: |
-          echo "--- whoami ---"
-          docker compose run --rm dbt whoami
-          echo "--- id ---"
-          docker compose run --rm dbt id
-          echo "--- ls -la /app ---"
-          docker compose run --rm dbt ls -la /app
-          echo "--- ls -la /app/transform ---"
-          docker compose run --rm dbt ls -la /app/transform
-
       # 5. Ingest the fixture data (the real CLI, against a local
       # fixture HTTP server standing in for CKAN - see
       # ingestion/tests/fixture_server.py and `make ingest-fixtures`),
