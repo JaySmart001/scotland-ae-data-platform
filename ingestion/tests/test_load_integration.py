@@ -222,8 +222,8 @@ def test_a_failed_load_leaves_raw_unchanged_and_audit_shows_failed(
 
     try:
         with loader_connection(clean_db) as conn:
-            # The real load_batch runs first - it genuinely writes to the
-            # temp table and issues the upsert within this transaction -
+            # The real load_batch runs first - it writes to the temp
+            # table and issues the upsert within this transaction -
             # then this raises before the caller can commit, so psycopg's
             # connection context manager rolls back on the way out.
             load_batch(conn, AE_WEEKLY, result, "batch-fail", "resource-x", SOURCE_LAST_MODIFIED)
@@ -372,7 +372,7 @@ def test_reconciliation_error_rolls_back_and_marks_the_run_failed(
     real_load_batch = load_module.load_batch
 
     def _lying_load_batch(*args: object, **kwargs: object) -> object:
-        # Run the real load (so it genuinely writes within this
+        # Run the real load (so it actually writes within this
         # transaction), then misreport the counts, forcing extracted !=
         # loaded + rejected. This must roll back, not just warn.
         result = real_load_batch(*args, **kwargs)  # type: ignore[arg-type]

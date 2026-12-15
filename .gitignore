@@ -5,7 +5,6 @@ build/
 .venv/
 .env
 data/landing/
-.claude/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/

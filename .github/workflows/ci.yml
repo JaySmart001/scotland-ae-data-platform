@@ -3,8 +3,8 @@ name: CI
 on:
   push:
   pull_request:
-  # Lets `gh workflow run ci.yml --ref <branch>` start a genuinely fresh
-  # run on demand - the only reliable way to retry publish-docs cleanly.
+  # Lets `gh workflow run ci.yml --ref <branch>` start a fresh run on
+  # demand - the only reliable way to retry publish-docs cleanly.
   # Re-running a failed job within an *existing* run re-uploads a second
   # "github-pages" artifact alongside the first, and actions/deploy-pages
   # then refuses to pick one ("Multiple artifacts... Artifact count is

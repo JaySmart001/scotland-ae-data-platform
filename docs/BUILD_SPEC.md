@@ -1,7 +1,5 @@
 # Scottish A&E Data Platform: Build Spec
 
-Dec 14, 2026 · @ian
-
 ## What data engineering roles expect
 
 A data engineer is hired to move data reliably from source systems into a platform where analysts and reports can trust it. Every competency below appears across UK data engineer adverts, including NHS Scotland's. The project is designed to give evidence for each one.
@@ -295,7 +293,7 @@ Power BI Desktop runs only on Windows. If you want Power BI or Tableau evidence 
 9. Limitations and next steps.
 10. CI badge and a link to the published dbt docs.
 
-**Architecture decision records (ADRs)**: short files in `docs/adr/`, one per decision: ELT over ETL, Postgres, dbt, Dagster over Airflow, incremental lookback window, null versus zero for suppressed values, plus the ones written from the natural key exploration (fact grain, natural key, duplicate quarantine, site and board lookup sources). Each one covers the context, the decision, the alternatives and the consequences. Interviewers often ask "why" questions, and these are your prepared answers.
+**Architecture decision records (ADRs)**: short files in `docs/adr/`, one per decision: ELT over ETL, Postgres, dbt, Dagster over Airflow, incremental lookback window, null versus zero for suppressed values, plus the ones written from the natural key exploration (fact grain, natural key, duplicate quarantine, site and board lookup sources). Each one covers the context, the decision, the alternatives and the consequences.
 
 **Makefile targets**: `up`, `down`, `ingest`, `ingest-all`, `run`, `dbt-build`, `test`, `lint`, `docs`, `reset`. `run` is `migrate` then `ingest-all` (every source) then `dbt-build`, in that order, stopping at the first failure - the single command the definition of done and the README quick start both rely on. One command per job means anyone can run your project.
 
@@ -428,23 +426,6 @@ The project is finished when all of these are true:
 - [ ] The CI badge is green
 - [ ] Every model and column is documented, with the grain stated for each fact table
 - [ ] Every design choice has a reason you can explain without notes
-
-CV line once version 1 is done (adjust to what you actually built, and only mention SCD Type 2 once version 2 is done):
-
-> Built an end-to-end ELT data platform for NHS Scotland Emergency Department open data: Python ingestion from the PHS CKAN API with idempotent upserts and quarantine of invalid rows, a dbt star schema in PostgreSQL with automated data quality and reconciliation tests, CI on GitHub Actions, and Metabase dashboards.
-
-### Interview questions to prepare for
-
-- What is the grain of your fact table, and why did you choose it?
-- How do you make sure a rerun doesn't duplicate data?
-- PHS revised last month's figures. What happens in your pipeline?
-- Why ELT and not ETL?
-- Why store counts instead of percentages?
-- What is a slowly changing dimension, and where did you use one?
-- A test failed in production overnight. Walk me through what you do.
-- How would you move this onto Azure Data Factory and SQL Server?
-- What would change if this were patient-level data?
-- Which query was slow, and how did you speed it up?
 
 ### Sources
 

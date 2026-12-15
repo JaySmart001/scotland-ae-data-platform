@@ -51,7 +51,7 @@ def test_real_server_429_with_retry_after_is_honoured(httpserver: HTTPServer) ->
     # Retry-After, which the mocked tests in test_ckan_client.py can't
     # reach (confirmed get_retry_after is never even called under
     # `responses`). The 1s Retry-After is real time paid here on purpose,
-    # to prove the wait genuinely happens.
+    # to prove the wait actually happens.
     call_count = 0
 
     def handler(_request: Request) -> Response:
