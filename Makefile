@@ -91,7 +91,19 @@ lint:
 # subdirectory's .sqlfluff when invoked from a parent directory (ADR
 # 0010) - transform/.sqlfluff only takes effect if transform/ is itself
 # the working directory.
+# chmod a+w first, same reason as dbt-build: this runs on the host, not
+# in a container, but if dbt-build ran earlier in the same sequence
+# (true in CI, and in `make run`-adjacent workflows), it already created
+# transform/logs/, transform/target/ and transform/dbt_packages/ from
+# inside the container as appuser (uid 1000), with default file modes
+# that don't include a write bit for "other" - so the host's own user
+# (a different uid in CI, the real logged-in user locally) can't
+# overwrite dbt.log on this run even though it owns the parent
+# directory. Confirmed directly: this is exactly the failure after
+# dbt-build's own fix above - fixing one direction of the bind-mount
+# ownership mismatch doesn't fix the other direction for free.
 lint-sql:
+	chmod -R a+w transform
 	cd transform && uv run dbt deps && uv run sqlfluff lint models tests macros
 
 docs:
