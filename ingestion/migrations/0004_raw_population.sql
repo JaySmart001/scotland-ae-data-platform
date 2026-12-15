@@ -5,8 +5,10 @@
 -- board-year grain), and JSONB preserves every value exactly as
 -- received, which is what "raw means as received" actually requires -
 -- not one column per source field.
+-- year is flagged by sqlfluff (RF04, keyword-like identifier) - already
+-- applied to real databases, not renamed retroactively.
 CREATE TABLE raw.population (
-    year integer NOT NULL,
+    year integer NOT NULL, -- noqa: RF04
     hb text NOT NULL,
     hbqf text NOT NULL,
     sex text NOT NULL,

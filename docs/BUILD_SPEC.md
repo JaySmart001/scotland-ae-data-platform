@@ -193,7 +193,7 @@ Set severity: `warn` for checks that shouldn't stop the pipeline, and `error` fo
 - Sites opening, closing or changing type: the no-gaps test must allow for this. `G405H` (Queen Elizabeth University Hospital) replacing the Southern General Hospital on 2 May 2015 is a confirmed example, documented in [ADR 0003](adr/0003-duplicate-natural-key-quarantine.md) and [ADR 0005](adr/0005-site-and-board-lookup-sources.md).
 - **Known limitation: `raw` never deletes.** The upsert only inserts and updates; if PHS ever withdraws a row from a published source entirely (not a revision to its values, but the row no longer appearing at all), it stays in `raw` forever with no signal that it's gone. `ae_weekly` is a full-file reload on every run (the whole resource is re-downloaded and re-validated, not a delta), so the loader does see every currently-published key on every run; detecting a withdrawal is possible, just not built. Version 2: compare the current batch's keys against `raw`'s existing keys for that source and flag (not delete - `raw` should still never lose history) any key present before but absent from the latest full-file batch, for example a `_withdrawn_at` column or a dedicated audit row.
 
-**Code standards**: lint SQL with sqlfluff (jinja templater, which runs in CI without a database connection), document every model and column in YAML, and generate lineage with `dbt docs generate`.
+**Code standards**: lint SQL with sqlfluff - the `jinja` templater for non-dbt SQL (`infra/postgres/init/`, `ingestion/migrations/`, no database needed), the `dbt` templater for `transform/`'s own SQL, since `jinja` has no model of dbt packages or adapter macro dispatch and can't actually parse a file calling `dbt_utils.*` or `dbt.dateadd` (see [ADR 0010](adr/0010-sqlfluff-dbt-templater.md)). The `dbt` templater needs a live database connection and `dbt deps` already run, so it's a separate `make lint-sql` step, not part of `make lint` or pre-commit. Document every model and column in YAML, and generate lineage with `dbt docs generate`.
 
 ## Orchestration, CI/CD and testing
 
@@ -213,17 +213,22 @@ Set severity: `warn` for checks that shouldn't stop the pipeline, and `error` fo
 
 ### Code quality
 
-- `ruff` for Python linting and formatting, `mypy` for types, `sqlfluff` for SQL.
-- pre-commit hooks run these before every commit.
+- `ruff` for Python linting and formatting, `mypy` for types, `sqlfluff` for SQL (`jinja` templater on non-dbt SQL only - the `dbt` templater needs a database, see [ADR 0010](adr/0010-sqlfluff-dbt-templater.md)).
+- pre-commit hooks run these before every commit, except the dbt-templated sqlfluff check (`make lint-sql`), which needs a live database and so only runs in CI and on demand.
 
 ### CI with GitHub Actions (runs on every push and pull request)
 
-1. Install dependencies with a cached environment (`uv` or `pip`).
-2. Run ruff, mypy and sqlfluff.
-3. Run pytest unit tests.
-4. Start a Postgres service container.
-5. Run ingestion against the fixture data, then `dbt deps` and `dbt build`. Leave dbt source freshness out of CI: fixture data is old by design, so it would fail every build.
-6. Publish the generated dbt docs as a build artifact, or to GitHub Pages on the main branch.
+Defined in `.github/workflows/ci.yml`.
+
+1. Install dependencies with a cached environment (`uv`).
+2. Run ruff, mypy and sqlfluff on non-dbt SQL only at this point - `transform/`'s own SQL needs step 5 to have run first.
+3. Run pytest unit tests (`testcontainers` starts its own throwaway Postgres via the runner's Docker daemon for the integration tests - unrelated to the warehouse Postgres step 4 starts).
+4. Start the warehouse Postgres with `docker compose up -d postgres` (schemas, roles and grants come from `infra/postgres/init/`, exactly as `make up` does locally).
+5. Run the real ingest CLI against a local fixture HTTP server (`ingestion/tests/fixture_server.py`, `make ingest-fixtures`) standing in for the live CKAN API - proves the actual CLI entry point and retry/session stack work, not just the functions pytest calls directly, without depending on opendata.nhs.scot being reachable when CI runs. Then `make dbt-build` (through the real dbt container, the same path `make run` uses). Leave dbt source freshness out of CI: `dbt build` never runs source freshness checks on its own (that's the separate `dbt source freshness` command), so there is nothing to specially exclude.
+6. Run `make lint-sql` (sqlfluff with the dbt templater - see [ADR 0010](adr/0010-sqlfluff-dbt-templater.md)) now that Postgres is up and `dbt deps` has run.
+7. Publish the generated dbt docs as a build artifact (always) and to GitHub Pages on the main branch (once Pages is switched on for the repository under Settings -> Pages -> Source: GitHub Actions - a one-time manual step the workflow can't make for itself).
+
+Needs four repository secrets set once (`gh secret set CI_POSTGRES_PASSWORD`, and the same for `CI_LOADER_PASSWORD`, `CI_TRANSFORMER_PASSWORD`, `CI_REPORTER_PASSWORD`) - a `CI_` prefix, not the same names `.env.example` lists, so they're never confused with a real deployment's secrets. These only ever protect a Postgres container that exists for one workflow run and is destroyed with the runner.
 
 A green badge in the README shows the whole platform builds and passes its tests from scratch. Scheduled production runs stay with Dagster, not GitHub Actions, since the database isn't hosted.
 
@@ -384,7 +389,7 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 - [x] `mart_pipeline_health` built from `audit.pipeline_runs` (latest run per source), so `reporter` sees pipeline health without ever being granted access to `audit` directly
 
 **Automation**
-- [ ] GitHub Actions CI: ruff, mypy, sqlfluff with the jinja templater, unit tests, Postgres service, ingest fixtures, dbt build (no freshness check in CI)
+- [ ] GitHub Actions CI: ruff, mypy, sqlfluff (jinja templater for non-dbt SQL, dbt templater for transform/ after dbt deps - see ADR 0010), unit tests, Postgres service, ingest fixtures, dbt build (no freshness check in CI)
 - [ ] Dagster assets and weekly schedule
 - [ ] Metabase pages for the Scotland overview and board comparison, with definitions exported through the API
 

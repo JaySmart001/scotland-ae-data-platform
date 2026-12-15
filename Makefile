@@ -1,4 +1,4 @@
-.PHONY: up down reset migrate ingest ingest-all run dbt-build test lint docs
+.PHONY: up down reset migrate ingest ingest-all ingest-fixtures run dbt-build test lint lint-sql docs
 
 up:
 	docker compose up -d
@@ -30,16 +30,79 @@ ingest-all:
 # to build dbt against incomplete raw data.
 run: migrate ingest-all dbt-build
 
+# CI's self-contained ingestion step: runs the real ingest CLI (not
+# pytest's mocked unit tests) against a local fixture HTTP server, not
+# the live CKAN API - proves the actual CLI entry point and retry/session
+# stack work, offline and without depending on opendata.nhs.scot being
+# reachable (or unchanged) when CI runs. Host venv, not docker compose
+# run: the fixture server runs on the host, and reaching it from inside
+# the ingestion container would need extra Docker networking for no real
+# benefit, since this step's point is a self-contained sanity check, not
+# container parity with production (make run already covers that).
+# bash -c with a trap, not separate recipe lines: starting the server,
+# running the ingests, and killing the server all need to happen in one
+# shell so the trap can stop the background server whether the ingests
+# succeed or fail.
+ingest-fixtures:
+	bash -c '\
+		export CKAN_BASE_URL=http://localhost:8089; \
+		uv run python -m ingestion.tests.fixture_server 8089 & \
+		trap "kill $$!" EXIT; \
+		sleep 1; \
+		uv run python -m ae_pipeline.ingest --source ae_weekly && \
+		uv run python -m ae_pipeline.ingest --source ae_sites && \
+		uv run python -m ae_pipeline.ingest --source health_board && \
+		uv run python -m ae_pipeline.ingest --source population \
+	'
+
+# --user "$(id -u):$(id -g)": dbt writes dbt_packages/, target/, logs/
+# and .user.yml directly under transform/, which is bind-mounted from
+# the host - its real ownership at runtime is whatever the host
+# checkout has, not whatever the Dockerfile's build-time chown set (the
+# same shadowing this project's venv-vs-bind-mount bug hit earlier: a
+# build-time fix to a path a later bind mount covers has no runtime
+# effect). Without this, the container runs as the image's own
+# appuser (uid 1000), which on a host where the checkout isn't already
+# owned by that uid - true on every Linux CI runner tested so far,
+# never true on Mac Docker Desktop, which maps bind-mount writes
+# through regardless of nominal UID - has no write bit on transform/ at
+# all, and dbt deps/build fails to create anything with no obvious
+# error. A chmod beforehand was tried and confirmed not to work: once a
+# container as a different UID has created files, chmod needs to be
+# either that file's owner or root, and the host's own CI user is
+# neither - retroactively fixing permissions across a UID boundary
+# doesn't work; the container must never cross that boundary in the
+# first place. Running as the host's own UID/GID means every file the
+# container creates is already owned correctly from the start, every
+# time, on any host.
 dbt-build:
-	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt build"
+	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt bash -c "cd transform && dbt deps && dbt build"
 
 test:
-	pytest
+	uv run pytest
 
 lint:
-	ruff check .
-	ruff format --check .
-	mypy .
+	uv run ruff check .
+	uv run ruff format --check .
+	uv run mypy .
+	uv run sqlfluff lint infra/postgres/init ingestion/migrations
 
+# dbt SQL needs the dbt templater, not the plain jinja one lint/pre-commit
+# use above: it has to actually compile the project to resolve dbt_utils,
+# dbt.dateadd and this project's own macros (see ADR 0010) - which means
+# a live database connection, so this is separate from `make lint` and
+# never runs in pre-commit. Requires `make up` (or an equivalent running
+# Postgres) and TRANSFORMER_PASSWORD set, same as `make dbt-build`.
+# cd, not a path argument: sqlfluff refuses to set the templater from a
+# subdirectory's .sqlfluff when invoked from a parent directory (ADR
+# 0010) - transform/.sqlfluff only takes effect if transform/ is itself
+# the working directory. Needs no special permission handling of its
+# own: dbt-build now runs the container as the host's own UID/GID (see
+# its comment above), so anything it created under transform/ is
+# already owned by whoever runs this, on any host, every time.
+lint-sql:
+	cd transform && uv run dbt deps && uv run sqlfluff lint models tests macros
+
+# --user, same reason as dbt-build.
 docs:
-	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt docs generate"
+	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt bash -c "cd transform && dbt deps && dbt docs generate"

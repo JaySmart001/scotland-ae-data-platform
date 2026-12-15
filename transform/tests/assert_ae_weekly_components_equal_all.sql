@@ -32,11 +32,13 @@ all_rows as (
 )
 
 select
-    week_ending,
-    treatment_location,
     components.components_total,
-    all_rows.all_total
+    all_rows.all_total,
+    coalesce(components.week_ending, all_rows.week_ending) as week_ending,
+    coalesce(components.treatment_location, all_rows.treatment_location) as treatment_location
 from components
 full outer join all_rows
-    using (week_ending, treatment_location)
+    on
+        components.week_ending = all_rows.week_ending
+        and components.treatment_location = all_rows.treatment_location
 where components.components_total is distinct from all_rows.all_total

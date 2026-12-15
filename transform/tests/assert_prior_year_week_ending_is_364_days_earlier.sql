@@ -12,5 +12,6 @@ select
     prior_year_week_ending,
     cast({{ dbt.dateadd('day', -364, 'week_ending') }} as date) as expected_prior_year_week_ending
 from {{ ref('mart_trends') }}
-where prior_year_week_ending is not null
-  and prior_year_week_ending != cast({{ dbt.dateadd('day', -364, 'week_ending') }} as date)
+where
+    prior_year_week_ending is not null
+    and prior_year_week_ending != cast({{ dbt.dateadd('day', -364, 'week_ending') }} as date)

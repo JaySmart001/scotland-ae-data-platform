@@ -19,7 +19,11 @@ with gaps as (
     from {{ ref('mart_trends') }}
 )
 
-select board_key, week_ending, gap_days
+select
+    board_key,
+    week_ending,
+    gap_days
 from gaps
-where gap_days is not null
-  and gap_days != 7
+where
+    gap_days is not null
+    and gap_days != 7

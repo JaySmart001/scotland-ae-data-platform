@@ -18,31 +18,47 @@
 -- _updated_at bookkeeping gap - not because revisions are expected only
 -- there.
 
+-- lookback_cutoff computed once here, not inline in source's WHERE
+-- clause, so the dbt.dateadd call doesn't push that line past sqlfluff's
+-- line-length limit - also means the cutoff is read, not recomputed,
+-- wherever source below references it.
+--
+-- A linter driven by a real dbt compile only ever renders and checks
+-- whichever branch is_incremental() selects for the current state of
+-- the warehouse - it cannot see or fix the other branch in the same
+-- run. Both branches below are kept at the same indent by hand for
+-- that reason, matching whatever the tool reports as correct for the
+-- branch it can currently see, rather than by running its auto-fixer
+-- repeatedly and having it only ever touch one side.
 with max_loaded as (
     {% if is_incremental() %}
-    select
-        max(_updated_at) as max_updated_at,
-        max(week_ending) as max_week_ending
-    from {{ this }}
+        select
+            max(_updated_at) as max_updated_at,
+            max(week_ending) as max_week_ending,
+            {{ dbt.dateadd('week', -var('incremental_lookback_weeks'), 'max(week_ending)') }}  -- noqa: LT05
+                as lookback_cutoff
+        from {{ this }}
     {% else %}
-    select
-        cast(null as timestamp) as max_updated_at,
-        cast(null as date) as max_week_ending
+        select
+            cast(null as timestamp) as max_updated_at,
+            cast(null as date) as max_week_ending,
+            cast(null as date) as lookback_cutoff
     {% endif %}
 ),
 
 source as (
     select stg.*
-    from {{ ref('stg_ae_weekly') }} stg
+    from {{ ref('stg_ae_weekly') }} as stg
     cross join max_loaded
-    where stg.attendance_category != 'All'
-    {% if is_incremental() %}
-    and (
-        max_loaded.max_updated_at is null
-        or stg._updated_at > max_loaded.max_updated_at
-        or stg.week_ending >= {{ dbt.dateadd('week', -var('incremental_lookback_weeks'), 'max_loaded.max_week_ending') }}
-    )
-    {% endif %}
+    where
+        stg.attendance_category != 'All'
+        {% if is_incremental() %}
+            and (
+                max_loaded.max_updated_at is null
+                or stg._updated_at > max_loaded.max_updated_at
+                or stg.week_ending >= max_loaded.lookback_cutoff
+            )
+        {% endif %}
 )
 
 select

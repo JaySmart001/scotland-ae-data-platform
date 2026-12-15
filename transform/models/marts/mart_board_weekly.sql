@@ -14,9 +14,9 @@ with weekly as (
         sum(f.number_over_4_hours) as over_4_hours,
         sum(f.number_over_8_hours) as over_8_hours,
         sum(f.number_over_12_hours) as over_12_hours
-    from {{ ref('fct_ed_weekly') }} f
-    join {{ ref('dim_date') }} d on f.date_key = d.date_key
-    join {{ ref('dim_health_board') }} b on f.board_key = b.board_key
+    from {{ ref('fct_ed_weekly') }} as f
+    inner join {{ ref('dim_date') }} as d on f.date_key = d.date_key
+    inner join {{ ref('dim_health_board') }} as b on f.board_key = b.board_key
     group by 1, 2, 3, 4
 )
 

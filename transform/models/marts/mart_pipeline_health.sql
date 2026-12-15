@@ -39,12 +39,12 @@ latest_run as (
         status,
         started_at,
         finished_at,
-        extract(epoch from (finished_at - started_at)) as duration_seconds,
         rows_extracted,
         rows_loaded,
         rows_rejected,
         rows_revised,
-        error_message
+        error_message,
+        extract(epoch from (finished_at - started_at)) as duration_seconds
     from ranked_runs
     where recency_rank = 1
 ),

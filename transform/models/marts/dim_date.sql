@@ -28,15 +28,15 @@ days as (
 select
     full_date,
     {{ dbt_utils.generate_surrogate_key(['full_date']) }} as date_key,
-    extract(isoyear from full_date)::int as iso_year,
-    extract(week from full_date)::int as iso_week,
-    extract(month from full_date)::int as month_number,
-    extract(quarter from full_date)::int as quarter_number,
+    cast(extract(isoyear from full_date) as int) as iso_year,
+    cast(extract(week from full_date) as int) as iso_week,
+    cast(extract(month from full_date) as int) as month_number,
+    cast(extract(quarter from full_date) as int) as quarter_number,
     -- Financial year (April to March), labelled by its starting
     -- calendar year: January 2025 is in financial year 2024.
     case
-        when extract(month from full_date) >= 4 then extract(year from full_date)::int
-        else extract(year from full_date)::int - 1
+        when extract(month from full_date) >= 4 then cast(extract(year from full_date) as int)
+        else cast(extract(year from full_date) as int) - 1
     end as financial_year,
     extract(month from full_date) in (12, 1, 2) as is_winter
 from days

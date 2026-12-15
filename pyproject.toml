@@ -36,7 +36,14 @@ dependencies = [
 dev = [
     "ruff>=0.17",
     "mypy>=2.4",
-    "sqlfluff>=4.6",
+    # Exact-pinned, both of them: sqlfluff-templater-dbt==4.6.0 declares
+    # sqlfluff==4.6.0 as a hard dependency (not a range), confirmed on
+    # PyPI before adding this - a loose sqlfluff pin would resolve to a
+    # newer patch the moment one ships and break that exact-match
+    # requirement with no warning until CI's sqlfluff step starts
+    # failing to even load its own templater plugin.
+    "sqlfluff==4.6.0",
+    "sqlfluff-templater-dbt==4.6.0",
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "responses>=0.25",

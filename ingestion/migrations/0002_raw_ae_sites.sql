@@ -1,3 +1,5 @@
+-- comments is flagged by sqlfluff (RF04, keyword-like identifier) -
+-- already applied to real databases, not renamed retroactively.
 CREATE TABLE raw.ae_sites (
     hb text NOT NULL,
     treatment_location_name text NOT NULL,
@@ -5,7 +7,7 @@ CREATE TABLE raw.ae_sites (
     treatment_location_postcode text NOT NULL,
     current_department_type text NOT NULL,
     file_type text NOT NULL,
-    comments text NOT NULL,
+    comments text NOT NULL, -- noqa: RF04
     status text NOT NULL,
     _batch_id text NOT NULL,
     _ingested_at timestamptz NOT NULL DEFAULT now(),

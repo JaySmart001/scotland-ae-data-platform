@@ -7,5 +7,6 @@ select
     year as population_year,
     all_ages as population
 from {{ ref('stg_population') }}
-where hb != 'S92000003'
-  and sex = 'All'
+where
+    hb != 'S92000003'
+    and sex = 'All'

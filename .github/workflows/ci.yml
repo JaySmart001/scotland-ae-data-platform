@@ -1,0 +1,195 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# A second push to the same branch/PR cancels whatever CI run is still
+# going for the one before it - no point finishing a check against code
+# that's already been superseded.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege for the GITHUB_TOKEN, same principle as the database
+# roles: read-only by default. publish-docs below overrides this with
+# the two write permissions it specifically needs (pages, id-token) -
+# a job-level permissions block fully replaces this one for that job,
+# it doesn't add to it, so that job isn't actually broader than it looks.
+permissions:
+  contents: read
+
+env:
+  # The warehouse Postgres, exposed on the host port (not the internal
+  # docker-compose network) because the host-venv steps (ruff/mypy/
+  # pytest/sqlfluff dbt templater/ingest-fixtures) all connect this way,
+  # exactly like local development does.
+  POSTGRES_DB: scotland_ae
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+  POSTGRES_HOST: localhost
+  POSTGRES_PORT: "5433"
+  LOADER_PASSWORD: ${{ secrets.CI_LOADER_PASSWORD }}
+  TRANSFORMER_PASSWORD: ${{ secrets.CI_TRANSFORMER_PASSWORD }}
+  REPORTER_PASSWORD: ${{ secrets.CI_REPORTER_PASSWORD }}
+  # Dagster/Metabase's own metadata-database services are never started
+  # by this workflow (`docker compose up -d postgres` only starts the
+  # named service), but docker-compose.yml still reads these env vars
+  # while parsing the file as a whole - unset, compose only warns, but
+  # setting them keeps that warning out of every CI run's log. Not
+  # secrets: these passwords would only ever protect a container that
+  # never runs here.
+  DAGSTER_POSTGRES_DB: dagster
+  DAGSTER_POSTGRES_USER: dagster
+  DAGSTER_POSTGRES_PASSWORD: unused-container-never-starts-in-ci
+  METABASE_POSTGRES_DB: metabase
+  METABASE_POSTGRES_USER: metabase
+  METABASE_POSTGRES_PASSWORD: unused-container-never-starts-in-ci
+  CKAN_BASE_URL: https://www.opendata.nhs.scot
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Generous but bounded: a hung step (a wedged docker compose wait
+    # loop, a dbt build that never returns) fails the run instead of
+    # tying up a runner for hours. The slowest real run so far, with
+    # every step above, is a couple of minutes.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Fail fast and clearly if a required secret is missing, rather
+      # than discovering it 15+ minutes in as a confusing container
+      # crash or a health-check that spins forever. This is exactly the
+      # class of bug the testcontainers failure turned out to be - an
+      # empty-but-present secret is indistinguishable from a real value
+      # to anything that isn't explicitly checking for it.
+      - name: Check required secrets are set
+        run: |
+          missing=""
+          for name in CI_POSTGRES_PASSWORD CI_LOADER_PASSWORD CI_TRANSFORMER_PASSWORD CI_REPORTER_PASSWORD; do
+            value="${!name}"
+            if [ -z "$value" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing or empty repository secret(s):$missing - set with 'gh secret set <name>', then re-run."
+            exit 1
+          fi
+        env:
+          CI_POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+          CI_LOADER_PASSWORD: ${{ secrets.CI_LOADER_PASSWORD }}
+          CI_TRANSFORMER_PASSWORD: ${{ secrets.CI_TRANSFORMER_PASSWORD }}
+          CI_REPORTER_PASSWORD: ${{ secrets.CI_REPORTER_PASSWORD }}
+
+      # 1. Install dependencies with a cached environment.
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+
+      # 2. ruff, mypy, and sqlfluff on non-dbt SQL only (make lint) -
+      # transform/'s own SQL needs step 5 to have run first, so that
+      # check is step 6, not here. See ADR 0010.
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy .
+      - run: uv run sqlfluff lint infra/postgres/init ingestion/migrations
+
+      # 3. pytest. test_load_integration.py uses testcontainers, which
+      # starts its own throwaway Postgres via the Docker daemon the
+      # runner already provides - entirely separate from the
+      # docker-compose Postgres step 4 starts below, so ordering between
+      # them doesn't matter.
+      #
+      # A real failure surfaced here, only on an actual GitHub run, never
+      # locally: PostgresContainer defaults its password to
+      # os.environ.get("POSTGRES_PASSWORD", "test") when none is passed
+      # explicitly - and this job sets POSTGRES_PASSWORD at job level
+      # (below, for the docker-compose Postgres steps). While the secret
+      # backing it was still unset, that resolved to an empty string, not
+      # an absent variable (os.environ.get only falls back to its default
+      # for a missing key, not an empty one) - so testcontainers' own
+      # throwaway container got started with an empty superuser password,
+      # which the official postgres image correctly refuses, crashing the
+      # container before the readiness check could ever pass. Fixed by
+      # passing username/password/dbname explicitly in the fixture
+      # (ingestion/tests/test_load_integration.py), removing the
+      # dependency on an ambient env var this project's own unrelated
+      # convention happens to share the name of.
+      - run: uv run pytest --cov=ae_pipeline --cov-report=term-missing
+
+      # 4. Start the warehouse Postgres (schemas, roles and grants come
+      # from infra/postgres/init/ via docker-entrypoint-initdb.d, same
+      # as `make up` locally).
+      - run: docker compose up -d postgres
+      # 2 minutes, not the job's 20: a real Postgres has never taken more
+      # than a few seconds to report healthy in any run so far, so a
+      # stuck wait here is a real problem, not normal variance - no
+      # reason to let it eat most of the job's time budget before
+      # failing. On failure, docker compose logs postgres surfaces the
+      # init script's own output directly in the CI log, rather than
+      # the job just stopping with no explanation of why Postgres never
+      # came up (the empty-password guards in infra/postgres/init/
+      # fail loudly on their own, but only if their output is visible).
+      - name: Wait for Postgres to be healthy
+        timeout-minutes: 2
+        run: |
+          until [ "$(docker compose ps postgres --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Health"])' 2>/dev/null)" = "healthy" ]; do
+            sleep 1
+          done
+      - name: Show Postgres logs if it never became healthy
+        if: failure()
+        run: docker compose logs postgres
+
+      # 5. Ingest the fixture data (the real CLI, against a local
+      # fixture HTTP server standing in for CKAN - see
+      # ingestion/tests/fixture_server.py and `make ingest-fixtures`),
+      # then dbt deps and dbt build - through the actual dbt container
+      # (make dbt-build), the same path `make run` uses, not just a host
+      # venv. dbt build never runs source freshness checks on its own
+      # (that's the separate `dbt source freshness` command), so leaving
+      # freshness out of CI needs no special exclusion here.
+      - run: make migrate
+      - run: make ingest-fixtures
+      - run: make dbt-build
+
+      # 6. sqlfluff with the dbt templater, now that Postgres is up and
+      # dbt deps has run (ADR 0010) - make lint-sql assumes both. Runs
+      # on the host venv, not the container (see ADR 0010 and the
+      # comment on lint-sql in the Makefile).
+      - run: make lint-sql
+
+      # 7. Publish the generated dbt docs. Always as a build artifact;
+      # additionally to GitHub Pages on main, once Pages is switched on
+      # for this repository (Settings -> Pages -> Source: GitHub
+      # Actions) - a one-time manual step this workflow can't make for
+      # itself.
+      - run: make docs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: transform/target
+
+  publish-docs:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dbt-docs
+          path: dbt-docs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dbt-docs
+      - id: deployment
+        uses: actions/deploy-pages@v4

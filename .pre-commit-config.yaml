@@ -21,8 +21,15 @@ repos:
       - id: mypy
         additional_dependencies: [pydantic>=2.5, types-requests]
 
+  # Scoped to non-dbt SQL (infra/, ingestion/migrations/) only. dbt's own
+  # SQL under transform/ needs the dbt templater to resolve dbt_utils,
+  # dbt.dateadd and this project's own macros, which in turn needs a live
+  # database connection and dbt deps already run - not something a git
+  # pre-commit hook should require on every commit. That lint runs
+  # separately via `make lint-sql` and in CI, after Postgres is up and
+  # `dbt deps` has run (see ADR 0010).
   - repo: https://github.com/sqlfluff/sqlfluff
     rev: 4.6.0
     hooks:
       - id: sqlfluff-lint
-        files: \.sql$
+        files: ^(infra/|ingestion/migrations/).*\.sql$
