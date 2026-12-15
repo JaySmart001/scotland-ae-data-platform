@@ -58,6 +58,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Fail fast and clearly if a required secret is missing, rather
+      # than discovering it 15+ minutes in as a confusing container
+      # crash or a health-check that spins forever. This is exactly the
+      # class of bug the testcontainers failure turned out to be - an
+      # empty-but-present secret is indistinguishable from a real value
+      # to anything that isn't explicitly checking for it.
+      - name: Check required secrets are set
+        run: |
+          missing=""
+          for name in CI_POSTGRES_PASSWORD CI_LOADER_PASSWORD CI_TRANSFORMER_PASSWORD CI_REPORTER_PASSWORD; do
+            value="${!name}"
+            if [ -z "$value" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing or empty repository secret(s):$missing - set with 'gh secret set <name>', then re-run."
+            exit 1
+          fi
+        env:
+          CI_POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+          CI_LOADER_PASSWORD: ${{ secrets.CI_LOADER_PASSWORD }}
+          CI_TRANSFORMER_PASSWORD: ${{ secrets.CI_TRANSFORMER_PASSWORD }}
+          CI_REPORTER_PASSWORD: ${{ secrets.CI_REPORTER_PASSWORD }}
+
       # 1. Install dependencies with a cached environment.
       - uses: astral-sh/setup-uv@v5
         with:
@@ -99,11 +124,24 @@ jobs:
       # from infra/postgres/init/ via docker-entrypoint-initdb.d, same
       # as `make up` locally).
       - run: docker compose up -d postgres
+      # 2 minutes, not the job's 20: a real Postgres has never taken more
+      # than a few seconds to report healthy in any run so far, so a
+      # stuck wait here is a real problem, not normal variance - no
+      # reason to let it eat most of the job's time budget before
+      # failing. On failure, docker compose logs postgres surfaces the
+      # init script's own output directly in the CI log, rather than
+      # the job just stopping with no explanation of why Postgres never
+      # came up (the empty-password guards in infra/postgres/init/
+      # fail loudly on their own, but only if their output is visible).
       - name: Wait for Postgres to be healthy
+        timeout-minutes: 2
         run: |
           until [ "$(docker compose ps postgres --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Health"])' 2>/dev/null)" = "healthy" ]; do
             sleep 1
           done
+      - name: Show Postgres logs if it never became healthy
+        if: failure()
+        run: docker compose logs postgres
 
       # 5. Ingest the fixture data (the real CLI, against a local
       # fixture HTTP server standing in for CKAN - see
