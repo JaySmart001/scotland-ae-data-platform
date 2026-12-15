@@ -1,0 +1,58 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Source data as loaded by the ingestion package, unchanged except for
+      the metadata columns it adds. One table per source, each on its
+      confirmed natural key (see ADR 0002, 0005, 0007).
+    database: "{{ env_var('POSTGRES_DB', 'scotland_ae') }}"
+    schema: raw
+    loaded_at_field: _ingested_at
+    freshness:
+      warn_after: { count: 8, period: day }
+      error_after: { count: 15, period: day }
+      # Measured on scheduled runs only (the Makefile/orchestrator), never
+      # in CI: fixture data used in CI is old by design and would fail
+      # this check every build.
+    tables:
+      - name: ae_weekly
+        description: >
+          Weekly A&E Activity and Waiting Times (CKAN resource
+          a5f7ca94-c810-41b5-a7c9-25c18d43e5a4). Natural key
+          (week_ending, treatment_location, attendance_category) - see
+          ADR 0002. attendance_category='All' is a total of the other
+          categories present at that site-week, not a peer - see ADR 0001.
+        columns:
+          - name: week_ending
+            description: The week-ending date this row's figures cover.
+          - name: treatment_location
+            description: PHS site code for the emergency department.
+          - name: attendance_category
+            description: "All (total, excluded from the fact), Unplanned, or New planned (from 2020-11-08)."
+          - name: _row_hash
+            description: SHA-256 over the business columns only - see row_hash.py.
+      - name: ae_sites
+        description: >
+          NHS Scotland Accident & Emergency Sites lookup (resource
+          1a4e3f48-3d9b-4769-80e9-3ef6d27852fe). Natural key
+          treatment_location_code - see ADR 0005.
+      - name: health_board
+        description: >
+          Health Board 2014-2019 code lookup (resource
+          652ff726-e676-4a20-abda-435b98dd7bdc). Natural key hb - see
+          ADR 0005. hb_date_archived is null for current (non-superseded)
+          codes.
+      - name: population
+        description: >
+          Health Board (2019) Population Estimates (resource
+          27a72cc8-d6d8-430c-8b4f-3109a9ceadb1). Natural key (year, hb,
+          sex). hb='S92000003' (Scotland) sums the 14 real boards;
+          sex='All' sums Male+Female - both are totals, not peers,
+          excluded from the fact. See ADR 0007.
+        columns:
+          - name: age_breakdown
+            description: >
+              The source's 91 per-age columns (Age0..Age89, Age90plus),
+              packed into one JSONB column rather than 91 relational
+              columns - nothing downstream needs per-age granularity.

@@ -13,3 +13,4 @@ data/landing/
 transform/target/
 transform/dbt_packages/
 transform/logs/
+transform/.user.yml

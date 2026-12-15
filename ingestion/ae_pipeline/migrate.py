@@ -57,7 +57,7 @@ def run_migrations(settings: Settings | None = None, migrations_dir: Path = MIGR
     return applied_now
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover - CLI entry point, exercised via Docker, not pytest
     applied = run_migrations()
     if applied:
         print(f"Applied {len(applied)} migration(s): {', '.join(applied)}")

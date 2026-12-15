@@ -478,3 +478,38 @@ def test_run_migrations_is_idempotent(pg_settings: Settings) -> None:
     applied_again = run_migrations(pg_settings)
 
     assert applied_again == []
+
+
+def test_advisory_lock_is_per_source_and_blocks_until_released(clean_db: Settings) -> None:
+    # load_batch's first statement is exactly
+    # "SELECT pg_advisory_xact_lock(hashtext(%s))" keyed on source.name
+    # (see load.py). Reproducing that same expression against two
+    # separate sessions, with pg_try_advisory_xact_lock's non-blocking
+    # variant, proves two things deterministically (no sleeps, no
+    # thread-timing races): a second session for the *same* source is
+    # blocked while the first holds the lock, a session for a
+    # *different* source is never blocked, and releasing the first
+    # (by ending its transaction) frees the second to proceed.
+    with loader_connection(clean_db) as conn_a, loader_connection(clean_db) as conn_b:
+        with conn_a.cursor() as cur_a:
+            cur_a.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("ae_weekly",))
+
+        with conn_b.cursor() as cur_b:
+            cur_b.execute("SELECT pg_try_advisory_xact_lock(hashtext(%s))", ("ae_weekly",))
+            row = cur_b.fetchone()
+            assert row is not None
+            assert row[0] is False  # blocked: conn_a still holds it
+
+            cur_b.execute("SELECT pg_try_advisory_xact_lock(hashtext(%s))", ("ae_sites",))
+            row = cur_b.fetchone()
+            assert row is not None
+            assert row[0] is True  # different source, different lock key, never blocked
+            conn_b.commit()  # release ae_sites' lock before reusing conn_b below
+
+        conn_a.commit()  # releases the ae_weekly lock conn_a held
+
+        with conn_b.cursor() as cur_b:
+            cur_b.execute("SELECT pg_try_advisory_xact_lock(hashtext(%s))", ("ae_weekly",))
+            row = cur_b.fetchone()
+            assert row is not None
+            assert row[0] is True  # conn_a released it, so conn_b can now take it
