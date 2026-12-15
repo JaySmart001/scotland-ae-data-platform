@@ -96,22 +96,36 @@ jobs:
       #   protected against. Confirmed this alone did not fully fix it -
       #   kept anyway since it removes one variable and costs nothing.
       - run: docker pull postgres:16
-      # Temporary diagnostic: pre-pull and pre-flight a plain postgres:16
-      # container the same way testcontainers does, but with docker logs
-      # and inspect actually captured - neither pre-pulling the image nor
-      # disabling Ryuk (above) fixed the real exit-137 failure on this
-      # runner, so this exists to see the container's own stated exit
-      # reason directly instead of guessing at a third mitigation blind.
+      # Temporary diagnostic: a plain `docker run postgres:16` already
+      # confirmed the image, the daemon and this runner's memory (15Gi,
+      # 12Gi free) are all fine - the container ran cleanly and logged a
+      # normal startup. So the failure is specific to testcontainers'
+      # own container lifecycle, not Postgres or Docker in general. This
+      # reproduces the exact failing code path (the same PostgresContainer
+      # call test_load_integration.py's pg_settings fixture makes) and
+      # inspects the container testcontainers itself created the moment
+      # it fails, instead of guessing at a fourth mitigation blind.
       # Remove once the real cause is found and fixed.
-      - name: Diagnose a plain postgres:16 container on this runner
+      - name: Reproduce the testcontainers failure with inspection on error
         run: |
-          free -h
-          docker run -d --name diag-postgres -e POSTGRES_PASSWORD=x postgres:16
-          sleep 10
-          docker ps -a --filter name=diag-postgres
-          docker inspect diag-postgres --format '{{json .State}}'
-          docker logs diag-postgres
-          docker rm -f diag-postgres
+          uv run python -c "
+          from testcontainers.community.postgres import PostgresContainer
+          import docker as docker_sdk
+
+          try:
+              with PostgresContainer('postgres:16') as pg:
+                  print('STARTED OK:', pg.get_connection_url())
+          except Exception as exc:
+              print('FAILED:', repr(exc))
+              client = docker_sdk.from_env()
+              containers = client.containers.list(all=True, filters={'ancestor': 'postgres:16'})
+              for c in containers:
+                  print('--- container', c.id, c.status, '---')
+                  print('inspect:', c.attrs.get('State'))
+                  print('logs:')
+                  print(c.logs().decode(errors='replace'))
+              raise
+          "
       - run: uv run pytest --cov=ae_pipeline --cov-report=term-missing
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
