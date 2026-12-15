@@ -1,0 +1,2 @@
+WeekEndingDate,Country,HBT,TreatmentLocation,DepartmentType,AttendanceCategory,NumberOfAttendancesEpisode,NumberWithin4HoursEpisode,NumberOver4HoursEpisode,PercentageWithin4HoursEpisode,NumberOver8HoursEpisode,PercentageOver8HoursEpisode,NumberOver12HoursEpisode,PercentageOver12HoursEpisode,NewMysteryColumn
+20150222,S92000003,S08000015,A210H,Type 1,Unplanned,814,624,190,76.7,21,2.6,2,0.2,surprise
