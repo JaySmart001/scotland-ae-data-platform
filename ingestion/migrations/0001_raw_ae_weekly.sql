@@ -1,0 +1,23 @@
+CREATE TABLE raw.ae_weekly (
+    week_ending date NOT NULL,
+    country text NOT NULL,
+    health_board text NOT NULL,
+    treatment_location text NOT NULL,
+    department_type text NOT NULL,
+    attendance_category text NOT NULL,
+    number_of_attendances integer NOT NULL,
+    number_within_4_hours integer NOT NULL,
+    number_over_4_hours integer NOT NULL,
+    percentage_within_4_hours numeric NOT NULL,
+    number_over_8_hours integer NOT NULL,
+    percentage_over_8_hours numeric NOT NULL,
+    number_over_12_hours integer NOT NULL,
+    percentage_over_12_hours numeric NOT NULL,
+    _batch_id text NOT NULL,
+    _ingested_at timestamptz NOT NULL DEFAULT now(),
+    _updated_at timestamptz NOT NULL DEFAULT now(),
+    _source_resource_id text NOT NULL,
+    _source_last_modified timestamptz NOT NULL,
+    _row_hash text NOT NULL,
+    UNIQUE (week_ending, treatment_location, attendance_category)
+);

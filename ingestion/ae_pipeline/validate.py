@@ -26,6 +26,7 @@ class SchemaDriftError(Exception):
 
 @dataclass
 class RejectedRow:
+    row_number: int
     raw_row: dict[str, Any]
     reason: str
     detail: str
@@ -77,24 +78,27 @@ def validate_batch(rows: list[dict[str, Any]], model: type[BaseModel]) -> Quaran
     check_for_schema_drift(rows, model)
 
     result = QuarantineResult(extracted_count=len(rows))
-    validated: list[BaseModel] = []
+    validated: list[tuple[int, BaseModel]] = []
 
-    for row in rows:
+    for row_number, row in enumerate(rows, start=1):
         try:
-            validated.append(model.model_validate(row))
+            validated.append((row_number, model.model_validate(row)))
         except ValidationError as exc:
-            result.rejected.append(RejectedRow(raw_row=row, reason="validation_error", detail=str(exc)))
+            result.rejected.append(
+                RejectedRow(row_number=row_number, raw_row=row, reason="validation_error", detail=str(exc))
+            )
 
     natural_key: tuple[str, ...] = model.NATURAL_KEY  # type: ignore[attr-defined]
     key_counts = Counter(
-        tuple(getattr(record, field_name) for field_name in natural_key) for record in validated
+        tuple(getattr(record, field_name) for field_name in natural_key) for _, record in validated
     )
 
-    for record in validated:
+    for row_number, record in validated:
         key = tuple(getattr(record, field_name) for field_name in natural_key)
         if key_counts[key] > 1:
             result.rejected.append(
                 RejectedRow(
+                    row_number=row_number,
                     raw_row=record.model_dump(mode="json"),
                     reason="duplicate_natural_key",
                     detail=f"natural key {natural_key}={key} appears {key_counts[key]} times in this batch",
