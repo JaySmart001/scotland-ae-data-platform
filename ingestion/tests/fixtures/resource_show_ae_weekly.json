@@ -1,0 +1,13 @@
+{
+  "help": "https://www.opendata.nhs.scot/api/3/action/help_show?name=resource_show",
+  "success": true,
+  "result": {
+    "id": "a5f7ca94-c810-41b5-a7c9-25c18d43e5a4",
+    "name": "Weekly Accident and Emergency Activity and Waiting Times",
+    "format": "CSV",
+    "url": "https://www.opendata.nhs.scot/dataset/0d57311a-db66-4eaa-bd6d-cc622b6cbdfa/resource/a5f7ca94-c810-41b5-a7c9-25c18d43e5a4/download/weekly_ae_activity_20261129.csv",
+    "last_modified": "2026-12-08T09:44:32.163363",
+    "datastore_active": true,
+    "size": 3887150
+  }
+}

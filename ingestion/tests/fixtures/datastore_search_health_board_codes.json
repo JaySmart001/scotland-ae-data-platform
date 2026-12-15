@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "result": {
+    "total": 2,
+    "records": [
+      {"_id": 1, "HB": "S08000031", "HBName": "NHS Greater Glasgow and Clyde", "HBDateEnacted": "20190401", "HBDateArchived": null},
+      {"_id": 2, "HB": "S08000021", "HBName": "NHS Greater Glasgow and Clyde", "HBDateEnacted": "20140401", "HBDateArchived": "20190331"}
+    ]
+  }
+}

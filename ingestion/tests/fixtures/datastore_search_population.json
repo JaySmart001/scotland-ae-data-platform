@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "result": {
+    "total": 2,
+    "records": [
+      {"_id": 1, "Year": 2024, "HB": "S08000031", "Sex": "All", "AllAges": 1200000},
+      {"_id": 2, "Year": 2024, "HB": "S08000015", "Sex": "All", "AllAges": 370000}
+    ]
+  }
+}

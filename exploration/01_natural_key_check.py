@@ -61,6 +61,13 @@ CANDIDATE_KEYS = [
 ]
 
 
+def _fetchone(executed: duckdb.DuckDBPyConnection) -> tuple[Any, ...]:
+    """Unwrap a plain aggregate query's single row, which always exists."""
+    row = executed.fetchone()
+    assert row is not None
+    return row
+
+
 def fetch_resource_metadata(resource_id: str) -> dict[str, Any]:
     url = f"{CKAN_BASE_URL}/api/3/action/resource_show"
     response = requests.get(url, params={"id": resource_id}, timeout=30)
@@ -88,15 +95,17 @@ def describe_csv(con: duckdb.DuckDBPyConnection, csv_path: Path) -> None:
 
     # WeekEndingDate arrives as an 8-digit string (YYYYMMDD), not an ISO date,
     # so it needs an explicit parse rather than a plain CAST.
-    row_count, earliest_week, latest_week = con.execute(
-        """
-        SELECT
-            count(*),
-            min(strptime(CAST(WeekEndingDate AS VARCHAR), '%Y%m%d')::DATE),
-            max(strptime(CAST(WeekEndingDate AS VARCHAR), '%Y%m%d')::DATE)
-        FROM ae_weekly
-        """
-    ).fetchone()
+    row_count, earliest_week, latest_week = _fetchone(
+        con.execute(
+            """
+            SELECT
+                count(*),
+                min(strptime(CAST(WeekEndingDate AS VARCHAR), '%Y%m%d')::DATE),
+                max(strptime(CAST(WeekEndingDate AS VARCHAR), '%Y%m%d')::DATE)
+            FROM ae_weekly
+            """
+        )
+    )
 
     print(f"\nRow count: {row_count:,}")
     print(f"Earliest week ending: {earliest_week}")
@@ -109,16 +118,18 @@ def test_candidate_keys(con: duckdb.DuckDBPyConnection, candidate_keys: list[lis
 
     for key_columns in candidate_keys:
         key_list = ", ".join(key_columns)
-        duplicate_groups = con.execute(
-            f"""
-            SELECT count(*) FROM (
-                SELECT {key_list}
-                FROM ae_weekly
-                GROUP BY {key_list}
-                HAVING count(*) > 1
+        duplicate_groups = _fetchone(
+            con.execute(
+                f"""
+                SELECT count(*) FROM (
+                    SELECT {key_list}
+                    FROM ae_weekly
+                    GROUP BY {key_list}
+                    HAVING count(*) > 1
+                )
+                """
             )
-            """
-        ).fetchone()[0]
+        )[0]
 
         if duplicate_groups == 0:
             print(f"  ({key_list}): UNIQUE")
@@ -214,28 +225,30 @@ def check_attendance_categories(con: duckdb.DuckDBPyConnection) -> None:
     # If so, summing "All" together with the other categories double counts,
     # and the fact table must pick one side of that split, not both.
     print("\nFor site-weeks with more than one category, does 'All' equal the sum of the rest?")
-    multi_category_site_weeks, all_equals_rest, all_greater, all_less = con.execute(
-        """
-        WITH per_site_week AS (
+    multi_category_site_weeks, all_equals_rest, all_greater, all_less = _fetchone(
+        con.execute(
+            """
+            WITH per_site_week AS (
+                SELECT
+                    WeekEndingDate,
+                    TreatmentLocation,
+                    sum(CASE WHEN AttendanceCategory = 'All' THEN NumberOfAttendancesEpisode END)
+                        AS all_attendances,
+                    sum(CASE WHEN AttendanceCategory != 'All' THEN NumberOfAttendancesEpisode END)
+                        AS non_all_attendances
+                FROM ae_weekly
+                GROUP BY WeekEndingDate, TreatmentLocation
+                HAVING count(DISTINCT AttendanceCategory) > 1
+            )
             SELECT
-                WeekEndingDate,
-                TreatmentLocation,
-                sum(CASE WHEN AttendanceCategory = 'All' THEN NumberOfAttendancesEpisode END)
-                    AS all_attendances,
-                sum(CASE WHEN AttendanceCategory != 'All' THEN NumberOfAttendancesEpisode END)
-                    AS non_all_attendances
-            FROM ae_weekly
-            GROUP BY WeekEndingDate, TreatmentLocation
-            HAVING count(DISTINCT AttendanceCategory) > 1
+                count(*),
+                count(*) FILTER (WHERE all_attendances = non_all_attendances),
+                count(*) FILTER (WHERE all_attendances > non_all_attendances),
+                count(*) FILTER (WHERE all_attendances < non_all_attendances)
+            FROM per_site_week
+            """
         )
-        SELECT
-            count(*),
-            count(*) FILTER (WHERE all_attendances = non_all_attendances),
-            count(*) FILTER (WHERE all_attendances > non_all_attendances),
-            count(*) FILTER (WHERE all_attendances < non_all_attendances)
-        FROM per_site_week
-        """
-    ).fetchone()
+    )
     print(f"  Multi-category site-weeks: {multi_category_site_weeks:,}")
     print(f"  'All' == sum of other categories: {all_equals_rest:,}")
     print(f"  'All' > sum of other categories: {all_greater:,}")
@@ -360,26 +373,30 @@ def show_g405h_anomaly(con: duckdb.DuckDBPyConnection) -> None:
 def check_measure_nulls(con: duckdb.DuckDBPyConnection) -> None:
     print("\n--- (a) Nulls or blanks per measure column ---")
     for column_name in MEASURE_COLUMNS:
-        n_null, n_blank = con.execute(
-            f'SELECT count(*) FILTER (WHERE "{column_name}" IS NULL), '
-            f"count(*) FILTER (WHERE CAST(\"{column_name}\" AS VARCHAR) = '') "
-            f"FROM ae_weekly"
-        ).fetchone()
+        n_null, n_blank = _fetchone(
+            con.execute(
+                f'SELECT count(*) FILTER (WHERE "{column_name}" IS NULL), '
+                f"count(*) FILTER (WHERE CAST(\"{column_name}\" AS VARCHAR) = '') "
+                f"FROM ae_weekly"
+            )
+        )
         print(f"  {column_name}: {n_null:,} null, {n_blank:,} blank string")
 
 
 def check_attendance_arithmetic(con: duckdb.DuckDBPyConnection) -> None:
     print("\n--- (b) within4 + over4 == attendances? ---")
-    mismatches = con.execute(
-        """
-        SELECT count(*)
-        FROM ae_weekly
-        WHERE NumberOfAttendancesEpisode IS NOT NULL
-          AND NumberWithin4HoursEpisode IS NOT NULL
-          AND NumberOver4HoursEpisode IS NOT NULL
-          AND NumberWithin4HoursEpisode + NumberOver4HoursEpisode != NumberOfAttendancesEpisode
-        """
-    ).fetchone()[0]
+    mismatches = _fetchone(
+        con.execute(
+            """
+            SELECT count(*)
+            FROM ae_weekly
+            WHERE NumberOfAttendancesEpisode IS NOT NULL
+              AND NumberWithin4HoursEpisode IS NOT NULL
+              AND NumberOver4HoursEpisode IS NOT NULL
+              AND NumberWithin4HoursEpisode + NumberOver4HoursEpisode != NumberOfAttendancesEpisode
+            """
+        )
+    )[0]
     print(
         "  Rows where NumberWithin4HoursEpisode + NumberOver4HoursEpisode != "
         f"NumberOfAttendancesEpisode: {mismatches:,}"
@@ -404,17 +421,19 @@ def check_attendance_arithmetic(con: duckdb.DuckDBPyConnection) -> None:
 
 def check_wait_band_ordering(con: duckdb.DuckDBPyConnection) -> None:
     print("\n--- (c) over12 > over8, or over8 > over4? ---")
-    violations = con.execute(
-        """
-        SELECT count(*)
-        FROM ae_weekly
-        WHERE NumberOver4HoursEpisode IS NOT NULL
-          AND NumberOver8HoursEpisode IS NOT NULL
-          AND NumberOver12HoursEpisode IS NOT NULL
-          AND (NumberOver12HoursEpisode > NumberOver8HoursEpisode
-               OR NumberOver8HoursEpisode > NumberOver4HoursEpisode)
-        """
-    ).fetchone()[0]
+    violations = _fetchone(
+        con.execute(
+            """
+            SELECT count(*)
+            FROM ae_weekly
+            WHERE NumberOver4HoursEpisode IS NOT NULL
+              AND NumberOver8HoursEpisode IS NOT NULL
+              AND NumberOver12HoursEpisode IS NOT NULL
+              AND (NumberOver12HoursEpisode > NumberOver8HoursEpisode
+                   OR NumberOver8HoursEpisode > NumberOver4HoursEpisode)
+            """
+        )
+    )[0]
     print(f"  Rows where over12 > over8 or over8 > over4: {violations:,}")
     if violations:
         print("  Examples:")
@@ -459,25 +478,27 @@ def show_g405h_neighbouring_weeks(con: duckdb.DuckDBPyConnection) -> None:
 
 def check_percentage_recomputation(con: duckdb.DuckDBPyConnection) -> None:
     print("\n--- (e) Recomputed within-4-hour share vs PercentageWithin4HoursEpisode ---")
-    zero_attendance_rows, comparable_rows, mismatches = con.execute(
-        """
-        SELECT
-            count(*) FILTER (WHERE NumberOfAttendancesEpisode = 0),
-            count(*) FILTER (WHERE NumberOfAttendancesEpisode > 0
-                                    AND NumberWithin4HoursEpisode IS NOT NULL
-                                    AND PercentageWithin4HoursEpisode IS NOT NULL),
-            count(*) FILTER (
-                WHERE NumberOfAttendancesEpisode > 0
-                  AND NumberWithin4HoursEpisode IS NOT NULL
-                  AND PercentageWithin4HoursEpisode IS NOT NULL
-                  AND abs(
-                        100.0 * NumberWithin4HoursEpisode / NumberOfAttendancesEpisode
-                        - PercentageWithin4HoursEpisode
-                      ) > 0.1
-            )
-        FROM ae_weekly
-        """
-    ).fetchone()
+    zero_attendance_rows, comparable_rows, mismatches = _fetchone(
+        con.execute(
+            """
+            SELECT
+                count(*) FILTER (WHERE NumberOfAttendancesEpisode = 0),
+                count(*) FILTER (WHERE NumberOfAttendancesEpisode > 0
+                                        AND NumberWithin4HoursEpisode IS NOT NULL
+                                        AND PercentageWithin4HoursEpisode IS NOT NULL),
+                count(*) FILTER (
+                    WHERE NumberOfAttendancesEpisode > 0
+                      AND NumberWithin4HoursEpisode IS NOT NULL
+                      AND PercentageWithin4HoursEpisode IS NOT NULL
+                      AND abs(
+                            100.0 * NumberWithin4HoursEpisode / NumberOfAttendancesEpisode
+                            - PercentageWithin4HoursEpisode
+                          ) > 0.1
+                )
+            FROM ae_weekly
+            """
+        )
+    )
     print(f"  Zero-attendance rows (percentage not computable): {zero_attendance_rows:,}")
     print(f"  Comparable rows: {comparable_rows:,}")
     print(f"  Rows where recomputed share differs from PHS's percentage by more than 0.1: {mismatches:,}")

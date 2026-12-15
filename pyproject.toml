@@ -15,7 +15,7 @@ dependencies = [
     "duckdb>=1.0",
     "psycopg[binary]>=3.1",
     "pydantic>=2.5",
-    "tenacity>=8.2",
+    "pydantic-settings>=2.1",
     "python-dotenv>=1.0",
 ]
 

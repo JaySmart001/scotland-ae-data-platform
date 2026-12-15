@@ -38,7 +38,7 @@ The question it answers: how are attendances and the share of patients waiting o
 | Weekly A&E Activity and Waiting Times (CKAN resource `a5f7ca94-c810-41b5-a7c9-25c18d43e5a4`) | Attendances and waits over 4, 8 and 12 hours by ED site and week | Weekly, published on Tuesdays with a 9 day lag |
 | NHS Scotland Accident & Emergency Sites (package `nhs-scotland-accident-emergency-sites`, resource `1a4e3f48-3d9b-4769-80e9-3ef6d27852fe`) | Site names, health board, open/closed status, and a Comments column documenting site transitions | Occasional. Confirmed by exploration to cover every `TreatmentLocation` code in the A&E data, including closed sites; used instead of the generic "Current NHS Hospitals in Scotland" lookup (`hospital-codes` package), which has no closed-site history |
 | Health Board 2014 - Health Board 2019 (package `geography-codes-and-labels`, resource `652ff726-e676-4a20-abda-435b98dd7bdc`) | Board names and codes, including which codes were superseded and when | Occasional |
-| NRS population estimates by health board | Population, so you can compute attendances per 100,000 | Yearly. Resource ID not yet confirmed |
+| NRS population estimates by health board (package `population-estimates`, resource `27a72cc8-d6d8-430c-8b4f-3109a9ceadb1`, "Health Board (2019) Population Estimates") | Population, so you can compute attendances per 100,000 | Yearly. 2,025 rows, confirmed via `datastore_search` |
 
 All four are on opendata.nhs.scot, which runs on CKAN and exposes the same API for every dataset. The site and health board lookup resource IDs above were confirmed by `exploration/01_natural_key_check.py`, checks (f) and (g); the population resource ID is still to be confirmed.
 
@@ -81,6 +81,7 @@ The ingestion layer is a proper Python package, not a notebook or a one-off scri
 
 - Before writing any load code, read the resource's data dictionary and confirm the natural key: the set of columns that makes a row unique. It may include a category or department type column, not just site and week. Prove it with a `GROUP BY ... HAVING COUNT(*) > 1` query on a full download. A wrong key makes the upsert silently overwrite real rows while every test still passes.
 - Add a unique constraint on the confirmed key in `raw.ae_weekly`. `ON CONFLICT` needs it, and it doubles as the index for lookups.
+- Run the `raw.ae_weekly` and `audit.pipeline_runs` DDL as the `loader` role, not the superuser. `infra/postgres/init/03_grants.sql`'s default privileges only apply to tables `loader` itself creates (`ALTER DEFAULT PRIVILEGES FOR ROLE loader ...`); if a migration creates these tables as the superuser instead, `transformer` won't be able to read them and `loader` may not even be able to write them. The migration must connect with `LOADER_PASSWORD`.
 - Load with metadata columns: `_batch_id`, `_ingested_at`, `_updated_at`, `_source_resource_id`, `_source_last_modified` and `_row_hash` (a hash of the business columns). Define `_ingested_at` and `_updated_at` as `timestamptz NOT NULL DEFAULT now()`, so new rows get a timestamp on insert, not only on update, and any mistake fails loudly instead of silently keeping new weeks out of the fact table.
 - Upsert only rows that changed: `INSERT ... ON CONFLICT (<confirmed natural key>) DO UPDATE SET ..., _updated_at = now() WHERE raw.ae_weekly._row_hash IS DISTINCT FROM EXCLUDED._row_hash`. Reruns never duplicate (the load is idempotent), and unchanged rows are left alone, so the table isn't rewritten every week and bloat stays low.
 - PHS revises previous weeks, sometimes months back. Only the revised rows are updated, and the number of rows that statement affects is the "rows revised" count for the audit table.
@@ -156,6 +157,7 @@ Create these in a versioned SQL init script, so the setup is reproducible.
 - **Sources** (`sources.yml`): declare every raw table with descriptions. Measure freshness on `_updated_at`, set explicitly as `loaded_at_field`: warn after 8 days, error after 15. Because unchanged rows are never rewritten, `_updated_at` only moves when new or revised data lands, so this checks that new data has arrived. Whether the pipeline ran at all is covered by the audit table. Measuring on `week_ending` would warn most of the week, because the latest week is normally 9 to 16 days old given PHS's 9 day lag. Record the choice in a decision record.
 - **Staging** (`stg_*`, materialised as views): one model per source. Rename to snake_case, cast types, parse dates, trim strings, standardise codes. No joins and no business logic here. `stg_ae_weekly` drops the three `Percentage*` columns from the source; marts recompute shares from the counts (additive measures), and a singular test checks the recomputed share against PHS's own percentage within rounding.
 - Portable SQL from the start: use dbt cross-database macros (for example `dbt.dateadd`, `dbt.datediff`, `dbt.safe_cast`) instead of Postgres-only syntax such as `::` casts, `DISTINCT ON` and `FILTER (WHERE ...)`, so the models move to SQL Server or Fabric without rewrites.
+- Override `generate_schema_name` in a project macro so dbt uses `staging`, `intermediate` and `marts` exactly. dbt's default macro concatenates the target schema with a custom schema config (for example `staging_marts`) and tries to `CREATE SCHEMA` for it; `transformer` only has `USAGE, CREATE` on the six schemas `infra/postgres/init/01_schemas.sql` creates, so an uncustomised run fails with "permission denied" the first time a model sets a custom schema.
 - **Intermediate** (`int_*`): join sites to boards, attach population, derive within-4-hour counts.
 - **Marts**: the star schema tables, plus analysis models:
   - `mart_board_weekly`: board totals per week, share within 4 hours computed from counts.
@@ -354,10 +356,10 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 - [x] Init scripts for schemas, roles and grants. Verified against a live container: loader can write raw/audit, transformer reads raw via default privileges but cannot write it, transformer writes the dbt schemas, reporter reads marts via default privileges but cannot touch raw or write marts
 
 **Ingestion**
-- [ ] Confirm resource IDs for the weekly A&E data and the three lookups. Done for the A&E data, the site lookup and the health board lookup (see Sources table); the NRS population lookup is still to be confirmed
+- [x] Confirm resource IDs for the weekly A&E data and the three lookups (see Sources table)
 - [x] Read the data dictionary and confirm the natural key with a duplicate check, before writing the upsert. Done: `exploration/01_natural_key_check.py`, see ADRs 0001-0005
-- [ ] Check whether `resource_show` returns `last_modified` or only `metadata_modified`. Use the API for incremental change checks and the CSV download for full reloads, and record the choice in a decision record. Verified: `resource_show` returns `last_modified` directly for this resource; the decision record is still to be written
-- [ ] CKAN client with pagination, timeouts and retries
+- [x] Check whether `resource_show` returns `last_modified` or only `metadata_modified`. Use the API for incremental change checks and the CSV download for full reloads, and record the choice in a decision record. See [ADR 0006](adr/0006-ae-weekly-extraction-path.md)
+- [x] CKAN client with pagination, timeouts and retries
 - [ ] Landing zone writes, validation and quarantine
 - [ ] Idempotent upsert into raw on the confirmed key (with its unique constraint), updating only rows whose hash changed and setting `_updated_at`
 - [ ] `audit.pipeline_runs` table, with the ingestion reconciliation check (extracted = loaded + rejected)
