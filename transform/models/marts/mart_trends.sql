@@ -36,11 +36,11 @@ windows as (
         -- Week-on-week: this week minus the week immediately before it.
         -- lag(x, 1) is null on each board's first row by itself - no
         -- separate guard needed the way the rolling sums below need one.
-        attendances - lag(attendances, 1) over (
-            partition by board_key order by week_ending
+        base.attendances - lag(base.attendances, 1) over (
+            partition by base.board_key order by base.week_ending
         ) as wow_change_attendances,
-        share_within_4_hours - lag(share_within_4_hours, 1) over (
-            partition by board_key order by week_ending
+        base.share_within_4_hours - lag(base.share_within_4_hours, 1) over (
+            partition by base.board_key order by base.week_ending
         ) as wow_change_share_within_4_hours,
 
         -- Rolling 4- and 13-week sums, plus how many rows actually fed
@@ -50,28 +50,28 @@ windows as (
         -- null - it would otherwise look like a genuine 4- or 13-week
         -- figure when it's actually a 1-, 2- or 3-week one. The row
         -- count is what the final select below uses to null those out.
-        sum(attendances) over (
-            partition by board_key order by week_ending
+        sum(base.attendances) over (
+            partition by base.board_key order by base.week_ending
             rows between 3 preceding and current row
         ) as raw_rolling_4w_attendances,
-        sum(within_4_hours) over (
-            partition by board_key order by week_ending
+        sum(base.within_4_hours) over (
+            partition by base.board_key order by base.week_ending
             rows between 3 preceding and current row
         ) as raw_rolling_4w_within_4_hours,
         count(*) over (
-            partition by board_key order by week_ending
+            partition by base.board_key order by base.week_ending
             rows between 3 preceding and current row
         ) as rolling_4w_row_count,
-        sum(attendances) over (
-            partition by board_key order by week_ending
+        sum(base.attendances) over (
+            partition by base.board_key order by base.week_ending
             rows between 12 preceding and current row
         ) as raw_rolling_13w_attendances,
-        sum(within_4_hours) over (
-            partition by board_key order by week_ending
+        sum(base.within_4_hours) over (
+            partition by base.board_key order by base.week_ending
             rows between 12 preceding and current row
         ) as raw_rolling_13w_within_4_hours,
         count(*) over (
-            partition by board_key order by week_ending
+            partition by base.board_key order by base.week_ending
             rows between 12 preceding and current row
         ) as rolling_13w_row_count,
 
@@ -80,20 +80,20 @@ windows as (
         -- same lag that drives the metric comparisons below, exposed
         -- so the 364-day claim is a column that can be tested, not
         -- just an assumption behind attendances_prior_year.
-        lag(attendances, 52) over (
-            partition by board_key order by week_ending
+        lag(base.attendances, 52) over (
+            partition by base.board_key order by base.week_ending
         ) as attendances_prior_year,
-        lag(share_within_4_hours, 52) over (
-            partition by board_key order by week_ending
+        lag(base.share_within_4_hours, 52) over (
+            partition by base.board_key order by base.week_ending
         ) as share_within_4_hours_prior_year,
-        lag(week_ending, 52) over (
-            partition by board_key order by week_ending
+        lag(base.week_ending, 52) over (
+            partition by base.board_key order by base.week_ending
         ) as prior_year_week_ending,
 
         -- Board comparison: ranked across boards within the same week,
         -- not across time.
         rank() over (
-            partition by week_ending order by share_within_4_hours desc
+            partition by base.week_ending order by base.share_within_4_hours desc
         ) as rank_by_share_within_4_hours
     from base
 )
@@ -117,16 +117,18 @@ select
         as rolling_4w_attendances,
     case when rolling_4w_row_count = 4 then raw_rolling_4w_within_4_hours end
         as rolling_4w_within_4_hours,
-    case when rolling_4w_row_count = 4
-        then {{ safe_percentage('raw_rolling_4w_within_4_hours', 'raw_rolling_4w_attendances') }}
+    case
+        when rolling_4w_row_count = 4
+            then {{ safe_percentage('raw_rolling_4w_within_4_hours', 'raw_rolling_4w_attendances') }}
     end as rolling_4w_share_within_4_hours,
 
     case when rolling_13w_row_count = 13 then raw_rolling_13w_attendances end
         as rolling_13w_attendances,
     case when rolling_13w_row_count = 13 then raw_rolling_13w_within_4_hours end
         as rolling_13w_within_4_hours,
-    case when rolling_13w_row_count = 13
-        then {{ safe_percentage('raw_rolling_13w_within_4_hours', 'raw_rolling_13w_attendances') }}
+    case
+        when rolling_13w_row_count = 13
+            then {{ safe_percentage('raw_rolling_13w_within_4_hours', 'raw_rolling_13w_attendances') }}
     end as rolling_13w_share_within_4_hours,
 
     attendances_prior_year,

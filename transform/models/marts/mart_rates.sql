@@ -32,13 +32,19 @@ ranked_population as (
 ),
 
 latest_population_per_board as (
-    select board_key, population, population_year
+    select
+        board_key,
+        population,
+        population_year
     from ranked_population
     where recency_rank = 1
 ),
 
 exact_year_population as (
-    select board_key, population, population_year
+    select
+        board_key,
+        population,
+        population_year
     from {{ ref('fct_board_population') }}
 )
 
@@ -58,7 +64,8 @@ select
     ) as attendances_per_100k
 from weekly
 left join exact_year_population
-    on weekly.board_key = exact_year_population.board_key
-    and weekly.week_year = exact_year_population.population_year
-left join latest_population_per_board fallback
+    on
+        weekly.board_key = exact_year_population.board_key
+        and weekly.week_year = exact_year_population.population_year
+left join latest_population_per_board as fallback
     on weekly.board_key = fallback.board_key

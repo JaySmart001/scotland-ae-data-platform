@@ -25,15 +25,15 @@ with max_loaded as (
         max(week_ending) as max_week_ending
     from {{ this }}
     {% else %}
-    select
-        cast(null as timestamp) as max_updated_at,
-        cast(null as date) as max_week_ending
+        select
+            cast(null as timestamp) as max_updated_at,
+            cast(null as date) as max_week_ending
     {% endif %}
 ),
 
 source as (
     select stg.*
-    from {{ ref('stg_ae_weekly') }} stg
+    from {{ ref('stg_ae_weekly') }} as stg
     cross join max_loaded
     where stg.attendance_category != 'All'
     {% if is_incremental() %}

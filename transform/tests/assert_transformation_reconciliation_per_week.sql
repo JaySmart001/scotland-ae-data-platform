@@ -21,25 +21,26 @@
 -- the not_null test is what gives a precise error, rather than this
 -- test's vaguer "some week's totals don't match".
 with raw_totals as (
-    select week_ending, sum(number_of_attendances) as raw_total
+    select
+        week_ending,
+        sum(number_of_attendances) as raw_total
     from {{ source('raw', 'ae_weekly') }}
     where attendance_category = 'All'
     group by 1
 ),
 
 fct_totals as (
-    select week_ending, sum(number_of_attendances) as fct_total
+    select
+        week_ending,
+        sum(number_of_attendances) as fct_total
     from {{ ref('fct_ed_weekly') }}
     group by 1
 )
 
 select
-    -- week_ending, unqualified: a FULL JOIN ... USING merges the two
-    -- sides' week_ending into one coalesced column, so this is never
-    -- null even when a week exists on only one side.
-    week_ending,
     raw_totals.raw_total,
-    fct_totals.fct_total
+    fct_totals.fct_total,
+    coalesce(raw_totals.week_ending, fct_totals.week_ending) as week_ending
 from raw_totals
-full outer join fct_totals using (week_ending)
+full outer join fct_totals on raw_totals.week_ending = fct_totals.week_ending
 where raw_totals.raw_total is distinct from fct_totals.fct_total
