@@ -1,0 +1,10 @@
+{
+  "success": true,
+  "result": {
+    "total": 5,
+    "records": [
+      {"_id": 3, "WeekEndingDate": "20150222", "TreatmentLocation": "B120H"},
+      {"_id": 4, "WeekEndingDate": "20150301", "TreatmentLocation": "A210H"}
+    ]
+  }
+}

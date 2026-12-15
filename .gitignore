@@ -9,6 +9,7 @@ data/landing/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
+.coverage
 transform/target/
 transform/dbt_packages/
 transform/logs/
