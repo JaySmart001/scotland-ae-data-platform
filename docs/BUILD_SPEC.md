@@ -394,12 +394,12 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 - [ ] Metabase pages for the Scotland overview and board comparison, with definitions exported through the API
 
 **Documentation**
-- [ ] README with all ten parts, Mermaid diagrams and screenshots
-- [ ] Open Government Licence attribution in the README and on the dashboard: "Contains public sector information licensed under the Open Government Licence v3.0", naming Public Health Scotland as the source
-- [ ] Governance section and production translation to the Microsoft stack
-- [ ] At least four decision records
-- [ ] Data dictionary for the marts
-- [ ] Clean run from a fresh clone, following only the README
+- [x] README with all ten parts and two Mermaid diagrams (architecture, data model). Dashboard screenshots left as a marked placeholder - there's no dashboard yet to screenshot (see Automation)
+- [ ] Open Government Licence attribution in the README and on the dashboard: done in the README; the dashboard itself doesn't exist yet
+- [x] Governance section and production translation to the Microsoft stack
+- [x] At least four decision records - 10 ADRs
+- [ ] Data dictionary for the marts (a standalone, plain-English `docs/data_dictionary.md` - the README's data model section and the published dbt docs cover this partially, but not as its own dedicated document yet)
+- [x] Clean run from a fresh clone, following only the README - verified directly: wiped the database volume, removed .env, followed the README's quick start (`cp .env.example .env`, `make up`, `make run`) exactly, 80/80 dbt tests passed against real live PHS data
 
 ### Version 2
 
