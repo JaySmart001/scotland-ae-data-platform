@@ -1,4 +1,4 @@
-.PHONY: up down reset ingest dbt-build test lint docs
+.PHONY: up down reset migrate ingest dbt-build test lint docs
 
 up:
 	docker compose up -d
@@ -8,6 +8,9 @@ down:
 
 reset:
 	docker compose down -v
+
+migrate:
+	docker compose run --rm ingestion python -m ae_pipeline.migrate
 
 ingest:
 	docker compose run --rm ingestion python -m ae_pipeline.ingest --source ae_weekly

@@ -28,3 +28,11 @@ class Settings(BaseSettings):
     # Cap how long a single retry waits on a server-supplied Retry-After
     # header. Without this, a large value could stall a scheduled run.
     http_max_retry_after: float = 30.0
+
+    # Warehouse connection. loader_password is used for all ingestion
+    # writes (raw, audit); the superuser password is deliberately not a
+    # setting here at all, since ingestion code must never hold it.
+    postgres_host: str = "localhost"
+    postgres_port: int = 5433
+    postgres_db: str = "scotland_ae"
+    loader_password: str = ""

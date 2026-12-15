@@ -362,8 +362,8 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 - [x] Check whether `resource_show` returns `last_modified` or only `metadata_modified`. Use the API for incremental change checks and the CSV download for full reloads, and record the choice in a decision record. See [ADR 0006](adr/0006-ae-weekly-extraction-path.md)
 - [x] CKAN client with pagination, timeouts and retries
 - [x] Landing zone writes, validation and quarantine
-- [ ] Idempotent upsert into raw on the confirmed key (with its unique constraint), updating only rows whose hash changed and setting `_updated_at`
-- [ ] `audit.pipeline_runs` table, with the ingestion reconciliation check (extracted = loaded + rejected)
+- [x] Idempotent upsert into raw on the confirmed key (with its unique constraint), updating only rows whose hash changed and setting `_updated_at`. Verified against a real Postgres (testcontainers): a second identical run inserts 0 and updates 0; changing one row updates exactly 1 and moves only its `_updated_at`
+- [x] `audit.pipeline_runs` table, with the ingestion reconciliation check (extracted = loaded + rejected)
 - [x] Unit tests for the client and validation
 
 **Modelling**
