@@ -99,33 +99,35 @@ jobs:
       # Temporary diagnostic: a plain `docker run postgres:16` already
       # confirmed the image, the daemon and this runner's memory (15Gi,
       # 12Gi free) are all fine - the container ran cleanly and logged a
-      # normal startup. So the failure is specific to testcontainers'
-      # own container lifecycle, not Postgres or Docker in general. This
-      # reproduces the exact failing code path (the same PostgresContainer
-      # call test_load_integration.py's pg_settings fixture makes) and
-      # inspects the container testcontainers itself created the moment
-      # it fails, instead of guessing at a fourth mitigation blind.
-      # Remove once the real cause is found and fixed.
-      - name: Reproduce the testcontainers failure with inspection on error
+      # normal startup, so the failure is specific to testcontainers'
+      # own container lifecycle, not Postgres or Docker in general. The
+      # previous version of this diagnostic tried to inspect the
+      # container from the except block, but found nothing: by the time
+      # the exception is caught, the container is already gone entirely
+      # (not just stopped - a `containers.list(all=True, ...)` filter by
+      # ancestor image found zero matches), so something removes it
+      # before our own code gets a chance to look. `docker events`,
+      # running the whole time in the background, survives that removal
+      # - it's a live log of every container lifecycle event, by actor,
+      # not a snapshot of current state. Remove once the real cause is
+      # found and fixed.
+      - name: Reproduce the testcontainers failure with docker events captured
         run: |
+          docker events --format '{{json .}}' > /tmp/docker_events.log 2>&1 &
+          events_pid=$!
           uv run python -c "
           from testcontainers.community.postgres import PostgresContainer
-          import docker as docker_sdk
 
           try:
               with PostgresContainer('postgres:16') as pg:
                   print('STARTED OK:', pg.get_connection_url())
           except Exception as exc:
               print('FAILED:', repr(exc))
-              client = docker_sdk.from_env()
-              containers = client.containers.list(all=True, filters={'ancestor': 'postgres:16'})
-              for c in containers:
-                  print('--- container', c.id, c.status, '---')
-                  print('inspect:', c.attrs.get('State'))
-                  print('logs:')
-                  print(c.logs().decode(errors='replace'))
-              raise
-          "
+          " || true
+          sleep 2
+          kill "$events_pid" || true
+          echo "--- docker events ---"
+          cat /tmp/docker_events.log
       - run: uv run pytest --cov=ae_pipeline --cov-report=term-missing
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
