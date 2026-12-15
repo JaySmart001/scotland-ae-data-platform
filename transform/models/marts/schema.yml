@@ -112,3 +112,70 @@ models:
       - name: week_ending
         data_tests:
           - not_null
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - board_key
+              - week_ending
+
+  - name: mart_trends
+    description: >
+      Grain is (board, week ending), built on mart_board_weekly.
+      Week-on-week change (lag 1), rolling 4- and 13-week counts and
+      shares (shares computed from the rolling counts, never averaged
+      from weekly percentages), year-on-year (lag 52, 364 days earlier -
+      see ADR 0009, not the same ISO week number), and each board's rank
+      by share within 4 hours within its own week.
+    columns:
+      - name: board_key
+        data_tests:
+          - not_null
+      - name: week_ending
+        data_tests:
+          - not_null
+      - name: rank_by_share_within_4_hours
+        data_tests:
+          - not_null
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - board_key
+              - week_ending
+
+  - name: mart_rates
+    description: >
+      Grain is (board, week ending). Attendances per 100,000 population,
+      using each board's single latest available population_year (the
+      population lookup is yearly, far coarser than the weekly A&E data,
+      so this is not a year-matched join).
+    columns:
+      - name: board_key
+        data_tests:
+          - not_null
+      - name: week_ending
+        data_tests:
+          - not_null
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - board_key
+              - week_ending
+
+  - name: mart_pipeline_health
+    description: >
+      Grain is one row per source: its latest ingestion run (by id, not
+      status), built from audit.pipeline_runs. This is how reporter sees
+      pipeline health without ever being granted access to the audit
+      schema directly - transformer reads audit and builds this,
+      reporter reads only this mart.
+    columns:
+      - name: source
+        data_tests:
+          - not_null
+          - unique
+      - name: status
+        data_tests:
+          - not_null

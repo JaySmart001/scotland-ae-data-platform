@@ -56,3 +56,20 @@ sources:
               The source's 91 per-age columns (Age0..Age89, Age90plus),
               packed into one JSONB column rather than 91 relational
               columns - nothing downstream needs per-age granularity.
+
+  - name: audit
+    description: >
+      Pipeline run log, written by the ingestion package
+      (ae_pipeline.audit), never dbt. No freshness check here - this is
+      audit's own operational data, not a source the project ingests, so
+      "has new data arrived" doesn't apply to it the way it does to raw.
+    database: "{{ env_var('POSTGRES_DB', 'scotland_ae') }}"
+    schema: audit
+    tables:
+      - name: pipeline_runs
+        description: >
+          One row per ingestion run, 'running' from the start so a crash
+          mid-run is still visible. transformer reads this (via
+          infra/postgres/init/03_grants.sql's default privileges) to
+          build mart_pipeline_health; reporter never reads this table
+          directly, only that mart.
