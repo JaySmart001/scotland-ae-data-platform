@@ -11,7 +11,11 @@
 -- whatever the last successful run was. Hiding a current failure behind
 -- old success is exactly the kind of masking ADR 0003's "latest batch
 -- per source, not a raw count" rule warns against for rejected_rows,
--- and the same principle applies here.
+-- and the same principle applies here. last_successful_run_at and
+-- days_since_last_success are carried alongside the latest run's own
+-- status precisely so a failing source reads as "failing, last success
+-- 9 days ago" on the dashboard, not just "failing" with no sense of how
+-- long that's been true.
 with ranked_runs as (
     select
         source,
@@ -26,19 +30,54 @@ with ranked_runs as (
         error_message,
         row_number() over (partition by source order by id desc) as recency_rank
     from {{ source('audit', 'pipeline_runs') }}
+),
+
+latest_run as (
+    select
+        source,
+        batch_id,
+        status,
+        started_at,
+        finished_at,
+        extract(epoch from (finished_at - started_at)) as duration_seconds,
+        rows_extracted,
+        rows_loaded,
+        rows_rejected,
+        rows_revised,
+        error_message
+    from ranked_runs
+    where recency_rank = 1
+),
+
+last_success as (
+    -- Across all history, not just the latest run - a source whose
+    -- latest run failed still needs this to say when it last actually
+    -- succeeded, which is the whole point of showing it next to status.
+    select
+        source,
+        max(finished_at) as last_successful_run_at
+    from {{ source('audit', 'pipeline_runs') }}
+    where status = 'succeeded'
+    group by source
 )
 
 select
-    source,
-    batch_id,
-    status,
-    started_at,
-    finished_at,
-    extract(epoch from (finished_at - started_at)) as duration_seconds,
-    rows_extracted,
-    rows_loaded,
-    rows_rejected,
-    rows_revised,
-    error_message
-from ranked_runs
-where recency_rank = 1
+    latest_run.source,
+    latest_run.batch_id,
+    latest_run.status,
+    latest_run.started_at,
+    latest_run.finished_at,
+    latest_run.duration_seconds,
+    latest_run.rows_extracted,
+    latest_run.rows_loaded,
+    latest_run.rows_rejected,
+    latest_run.rows_revised,
+    latest_run.error_message,
+    last_success.last_successful_run_at,
+    -- null, not zero, for a source that has never once succeeded - a
+    -- real "days since" would otherwise be indistinguishable from "it
+    -- succeeded today".
+    floor(extract(epoch from (now() - last_success.last_successful_run_at)) / 86400)
+        as days_since_last_success
+from latest_run
+left join last_success on latest_run.source = last_success.source

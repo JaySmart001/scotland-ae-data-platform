@@ -124,9 +124,14 @@ models:
       Grain is (board, week ending), built on mart_board_weekly.
       Week-on-week change (lag 1), rolling 4- and 13-week counts and
       shares (shares computed from the rolling counts, never averaged
-      from weekly percentages), year-on-year (lag 52, 364 days earlier -
-      see ADR 0009, not the same ISO week number), and each board's rank
-      by share within 4 hours within its own week.
+      from weekly percentages, and null rather than a partial window
+      until a full 4 or 13 weeks exist), year-on-year (lag 52, 364 days
+      earlier - see ADR 0009, not the same ISO week number), and each
+      board's rank by share within 4 hours within its own week. Every
+      row-based window here assumes each board's series has no gaps -
+      see assert_mart_trends_board_series_has_no_gaps and
+      assert_prior_year_week_ending_is_364_days_earlier
+      (transform/tests/), which check that assumption directly.
     columns:
       - name: board_key
         data_tests:
@@ -137,6 +142,14 @@ models:
       - name: rank_by_share_within_4_hours
         data_tests:
           - not_null
+      - name: prior_year_week_ending
+        description: >
+          lag(week_ending, 52) - the same lookback the year-on-year
+          metric columns use, exposed as its own column so ADR 0009's
+          364-day rule is a thing a test can check
+          (assert_prior_year_week_ending_is_364_days_earlier), not just
+          an assumption. Null for each board's first 52 weeks, same as
+          the metric columns it backs.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -147,14 +160,25 @@ models:
   - name: mart_rates
     description: >
       Grain is (board, week ending). Attendances per 100,000 population,
-      using each board's single latest available population_year (the
-      population lookup is yearly, far coarser than the weekly A&E data,
-      so this is not a year-matched join).
+      matched to each week's own calendar year against
+      fct_board_population. Falls back to the board's latest available
+      year only when that exact year has no estimate yet (currently
+      2026 weeks, since population data runs to 2025) -
+      used_fallback_population_year marks which rows that applies to.
+      Applying one latest year to every week regardless would price a
+      2015 week's rate on a 2025 population, which defeats the point of
+      a population-adjusted long-term trend.
     columns:
       - name: board_key
         data_tests:
           - not_null
       - name: week_ending
+        data_tests:
+          - not_null
+      - name: population_year
+        data_tests:
+          - not_null
+      - name: used_fallback_population_year
         data_tests:
           - not_null
     data_tests:
@@ -170,7 +194,11 @@ models:
       status), built from audit.pipeline_runs. This is how reporter sees
       pipeline health without ever being granted access to the audit
       schema directly - transformer reads audit and builds this,
-      reporter reads only this mart.
+      reporter reads only this mart. Shows the latest run's own status
+      (so a currently-failing source shows as failing), plus
+      last_successful_run_at and days_since_last_success, so a failing
+      source reads as "failing, last success N days ago" rather than
+      just "failing" with no sense of how long that's been true.
     columns:
       - name: source
         data_tests:
@@ -179,3 +207,79 @@ models:
       - name: status
         data_tests:
           - not_null
+
+unit_tests:
+  - name: test_rolling_4w_share_is_counts_divided_not_averaged
+    description: >
+      Rolling 4-week share within 4 hours must be the rolling counts
+      divided, not an average of the four weekly percentages - the two
+      give different numbers for the same data. Counts-divided:
+      sum(1952, 2099, 2130, 1956) / sum(2279, 2386, 2297, 2178) =
+      8137 / 9140 = 89.0082% -> rounds to 89.0. Averaging the weekly
+      percentages instead: (85.7 + 88.0 + 92.7 + 89.8) / 4 = 89.05% ->
+      rounds to 89.1. Fixed input rows, not a read against live data
+      (this started as a singular test against real board S08000015,
+      week ending 2015-06-07 - converted to a unit test so a future PHS
+      revision to that real week can never make this test fail for a
+      reason unrelated to what it's checking). Also exercises the
+      null-until-a-full-window rule: the first three rows have fewer
+      than 4 weeks behind them, so their rolling columns must be null,
+      not a partial sum that looks like a real 4-week figure.
+    model: mart_trends
+    given:
+      - input: ref('mart_board_weekly')
+        rows:
+          - board_key: "board-1"
+            board_code: "S08000015"
+            board_name: "NHS Greater Glasgow and Clyde"
+            week_ending: "2015-05-17"
+            attendances: 2279
+            within_4_hours: 1952
+            over_4_hours: 327
+            over_8_hours: 0
+            over_12_hours: 0
+            share_within_4_hours: 85.7
+          - board_key: "board-1"
+            board_code: "S08000015"
+            board_name: "NHS Greater Glasgow and Clyde"
+            week_ending: "2015-05-24"
+            attendances: 2386
+            within_4_hours: 2099
+            over_4_hours: 287
+            over_8_hours: 0
+            over_12_hours: 0
+            share_within_4_hours: 88.0
+          - board_key: "board-1"
+            board_code: "S08000015"
+            board_name: "NHS Greater Glasgow and Clyde"
+            week_ending: "2015-05-31"
+            attendances: 2297
+            within_4_hours: 2130
+            over_4_hours: 167
+            over_8_hours: 0
+            over_12_hours: 0
+            share_within_4_hours: 92.7
+          - board_key: "board-1"
+            board_code: "S08000015"
+            board_name: "NHS Greater Glasgow and Clyde"
+            week_ending: "2015-06-07"
+            attendances: 2178
+            within_4_hours: 1956
+            over_4_hours: 222
+            over_8_hours: 0
+            over_12_hours: 0
+            share_within_4_hours: 89.8
+    expect:
+      rows:
+        - week_ending: "2015-05-17"
+          rolling_4w_attendances: null
+          rolling_4w_share_within_4_hours: null
+        - week_ending: "2015-05-24"
+          rolling_4w_attendances: null
+          rolling_4w_share_within_4_hours: null
+        - week_ending: "2015-05-31"
+          rolling_4w_attendances: null
+          rolling_4w_share_within_4_hours: null
+        - week_ending: "2015-06-07"
+          rolling_4w_attendances: 9140
+          rolling_4w_share_within_4_hours: 89.0
