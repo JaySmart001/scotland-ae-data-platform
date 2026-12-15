@@ -11,7 +11,7 @@ So this particular resource does not currently suppress any values. That does no
 
 ## Decision
 
-Validation treats a missing or unparseable measure as `null`, never `0`. A null means "value not provided" (commonly because it was suppressed, or the source genuinely has no figure for that cell); `0` means "the measured count was zero." Conflating the two would make a suppressed small count look identical to a week with no attendances at all, which is a wrong answer to a different question. This rule is recorded as a cross-cutting pydantic validation rule, not re-derived per source.
+Validation treats a missing or unparseable measure as `null`, never `0`. A null means "value not provided" (commonly because it was suppressed, or the source has no figure for that cell at all); `0` means "the measured count was zero." Conflating the two would make a suppressed small count look identical to a week with no attendances at all, which is a wrong answer to a different question. This rule is recorded as a cross-cutting pydantic validation rule, not re-derived per source.
 
 For `ae_weekly` specifically: there is nothing to suppress today, so no `COALESCE`, no default-to-zero logic, and no special-casing is added for this resource. The rule exists so that the next source which does mark suppressed values (whether with a `QF` column, a blank, or a sentinel string) is handled correctly on day one rather than discovered as a bug later.
 
