@@ -46,26 +46,26 @@ run: migrate ingest-all dbt-build
 ingest-fixtures:
 	bash -c '\
 		export CKAN_BASE_URL=http://localhost:8089; \
-		python -m ingestion.tests.fixture_server 8089 & \
+		uv run python -m ingestion.tests.fixture_server 8089 & \
 		trap "kill $$!" EXIT; \
 		sleep 1; \
-		python -m ae_pipeline.ingest --source ae_weekly && \
-		python -m ae_pipeline.ingest --source ae_sites && \
-		python -m ae_pipeline.ingest --source health_board && \
-		python -m ae_pipeline.ingest --source population \
+		uv run python -m ae_pipeline.ingest --source ae_weekly && \
+		uv run python -m ae_pipeline.ingest --source ae_sites && \
+		uv run python -m ae_pipeline.ingest --source health_board && \
+		uv run python -m ae_pipeline.ingest --source population \
 	'
 
 dbt-build:
 	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt build"
 
 test:
-	pytest
+	uv run pytest
 
 lint:
-	ruff check .
-	ruff format --check .
-	mypy .
-	sqlfluff lint infra/postgres/init ingestion/migrations
+	uv run ruff check .
+	uv run ruff format --check .
+	uv run mypy .
+	uv run sqlfluff lint infra/postgres/init ingestion/migrations
 
 # dbt SQL needs the dbt templater, not the plain jinja one lint/pre-commit
 # use above: it has to actually compile the project to resolve dbt_utils,
@@ -78,7 +78,7 @@ lint:
 # 0010) - transform/.sqlfluff only takes effect if transform/ is itself
 # the working directory.
 lint-sql:
-	cd transform && dbt deps && sqlfluff lint models tests macros
+	cd transform && uv run dbt deps && uv run sqlfluff lint models tests macros
 
 docs:
 	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt docs generate"
