@@ -1,6 +1,6 @@
 # Scotland A&E Data Platform
 
-An end-to-end ELT platform for Public Health Scotland's weekly Emergency Department statistics: a Python package extracts and lands the data, Postgres holds it with idempotent upserts and audited runs, dbt models it into a tested star schema, and the marts answer one question - how are attendances and waits over 4, 8 and 12 hours changing by hospital and health board, week on week and against the same week last year.
+An end-to-end ELT platform for Public Health Scotland's weekly Emergency Department statistics. A Python package extracts and lands the data, Postgres holds it with idempotent upserts and audited runs, dbt models it into a tested star schema, and the marts answer one question: how are attendances and waits over 4, 8 and 12 hours changing by hospital and health board, week on week and against the same week last year?
 
 [![CI](https://github.com/JaySmart001/scotland-ae-data-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/JaySmart001/scotland-ae-data-platform/actions/workflows/ci.yml)
 [dbt docs (lineage, every model and column)](https://jaysmart001.github.io/scotland-ae-data-platform/)
@@ -14,17 +14,21 @@ An end-to-end ELT platform for Public Health Scotland's weekly Emergency Departm
 | Ingestion test coverage | 100% of the Python package, against a real Postgres (`testcontainers`) |
 | CI | ruff, mypy, sqlfluff, pytest, a full dbt build, all on every push |
 
-Built with [Claude Code](https://claude.com/claude-code) as a pair programmer; every non-obvious design decision is recorded in [docs/adr/](docs/adr/), not just made and forgotten.
+Every non-obvious design decision is recorded in [docs/adr/](docs/adr/), so I'm not relying on memory to explain why things are the way they are.
 
 ## What the data taught me
 
-The real findings, not the obvious ones - each one changed how a model or test was built, and each is backed by a decision record with the evidence.
+These are the findings that actually changed how a model or test got built, each backed by a decision record with the evidence behind it.
 
-- **PHS's own `All` category is a total, not a category.** Every multi-category site-week's `Unplanned` + `New planned` sums to exactly the published `All` row, with zero exceptions across 18,478 site-weeks checked. Storing `All` alongside its own components would double-count every total the moment someone wrote `SUM(attendances)` without knowing to exclude it. `fct_ed_weekly` stores only the atomic categories and derives totals - see [ADR 0001](docs/adr/0001-fct-ed-weekly-grain.md).
-- **One real duplicate natural key, and it has a story.** Site `G405H`, week ending 2015-05-03, appears twice under the confirmed natural key. It isn't bad data: the A&E sites lookup's own `Comments` column records that Queen Elizabeth University Hospital replaced the Southern General Hospital on 2 May 2015, the day before that week ends. Handled by a generic duplicate-key quarantine rule, not a special case for one site - see [ADR 0003](docs/adr/0003-duplicate-natural-key-quarantine.md) and [ADR 0005](docs/adr/0005-site-and-board-lookup-sources.md).
-- **The population lookup has the same "total stored as a peer row" pattern, doubled.** `HB='S92000003'` (Scotland) sums the 14 real boards; `Sex='All'` sums `Male` + `Female`. Confirmed with zero exceptions across 135 and 675 combinations respectively, and unlike `ae_weekly`, this resource's own qualifier columns mark exactly which rows are the derived totals. `fct_board_population` keeps the opposite split from `ae_weekly` for a documented reason - see [ADR 0007](docs/adr/0007-population-grain.md).
-- **PHS revises its own past weeks, sometimes months back.** The loader doesn't treat this as an error: an upsert keyed on the confirmed natural key, driven by a row hash over the business columns, updates only the rows that actually changed and leaves the rest alone. `fct_ed_weekly`'s incremental filter picks up a revision to a week of any age, with a rolling lookback as a safety net.
-- **2020 genuinely has 53 ISO weeks, not 52, in this data.** Year-on-year comparison by "the same ISO week number" breaks across exactly that kind of year boundary - confirmed by checking `extract(isoyear from week_ending)` against the real data before deciding anything, not assumed. The fix (364 days earlier, not a week-number match) sidesteps the problem rather than special-casing it - see [ADR 0009](docs/adr/0009-year-on-year-rule.md).
+PHS's own `All` category in the weekly activity data is a total, not a category. Every multi-category site-week's `Unplanned` plus `New planned` sums to exactly the published `All` row, with zero exceptions across 18,478 site-weeks checked. Storing `All` alongside its own components would double-count every total the moment someone wrote `SUM(attendances)` without knowing to exclude it, so `fct_ed_weekly` stores only the atomic categories and derives totals. See [ADR 0001](docs/adr/0001-fct-ed-weekly-grain.md).
+
+There's one real duplicate natural key in the data, and it has a reason. Site `G405H`, week ending 2015-05-03, appears twice under the confirmed natural key. It isn't bad data: the A&E sites lookup's own `Comments` column records that Queen Elizabeth University Hospital replaced the Southern General Hospital on 2 May 2015, the day before that week ends. It's handled by a generic duplicate-key quarantine rule, not a special case for one site. See [ADR 0003](docs/adr/0003-duplicate-natural-key-quarantine.md) and [ADR 0005](docs/adr/0005-site-and-board-lookup-sources.md).
+
+The population lookup has the same total-stored-as-a-peer-row pattern, doubled. `HB='S92000003'` (Scotland) sums the 14 real boards, and `Sex='All'` sums `Male` plus `Female`. Confirmed with zero exceptions across 135 and 675 combinations respectively, and unlike `ae_weekly`, this resource's own qualifier columns mark exactly which rows are the derived totals. `fct_board_population` keeps the opposite split from `ae_weekly`, for a reason worth documenting because it looks inconsistent otherwise. See [ADR 0007](docs/adr/0007-population-grain.md).
+
+PHS revises its own past weeks, sometimes months back. The loader doesn't treat this as an error: an upsert keyed on the confirmed natural key, driven by a row hash over the business columns, updates only the rows that actually changed and leaves the rest alone. `fct_ed_weekly`'s incremental filter picks up a revision to a week of any age, with a rolling lookback as a safety net.
+
+2020 has 53 ISO weeks in this data, not 52. Year-on-year comparison by "the same ISO week number" breaks across exactly that kind of year boundary, which I confirmed by checking `extract(isoyear from week_ending)` against the real data before deciding anything. The fix, 364 days earlier instead of a week-number match, sidesteps the problem rather than special-casing it. See [ADR 0009](docs/adr/0009-year-on-year-rule.md).
 
 ## Architecture
 
@@ -40,7 +44,7 @@ flowchart LR
     Orchestrator -.-> Marts
 ```
 
-Every arrow from PHS to `marts` exists and is tested today. Dagster and Metabase (dashed) are the two pieces still to build - see [Limitations and next steps](#limitations-and-next-steps).
+Every arrow from PHS to `marts` exists and is tested today. Dagster and Metabase, shown dashed, are the two pieces still to build - see [Limitations and next steps](#limitations-and-next-steps).
 
 ## Quick start
 
@@ -52,7 +56,7 @@ make up                     # starts the warehouse Postgres
 make run                    # migrate -> ingest every source from the live API -> dbt build, stops on first failure
 ```
 
-`make run` ingests all four sources from the real PHS API and builds the full star schema - it takes a couple of minutes and needs no further input. Other useful targets:
+`make run` ingests all four sources from the real PHS API and builds the full star schema. It takes a couple of minutes and needs no further input. Other useful targets:
 
 | Target | What it does |
 |---|---|
@@ -65,7 +69,7 @@ make run                    # migrate -> ingest every source from the live API -
 
 ## Data model
 
-Grain is the first thing decided for every fact table, before any SQL is written - mixing grains is the most common modelling bug, and every table below states its own.
+Grain is the first thing I decide for every fact table, before writing any SQL. Mixing grains is the most common modelling bug, and every table below states its own.
 
 ```mermaid
 erDiagram
@@ -118,14 +122,14 @@ erDiagram
     }
 ```
 
-`fct_ed_weekly`'s grain is **(site, week ending, attendance category)** - the confirmed natural key - and it excludes `attendance_category = 'All'`, which is a total of the other two categories, not a peer (ADR 0001). `fct_board_population`'s grain is **(board, year)**, excluding the Scotland total row and the `Male`/`Female` rows (ADR 0007).
+`fct_ed_weekly`'s grain is (site, week ending, attendance category), the confirmed natural key, and it excludes `attendance_category = 'All'`, which is a total of the other two categories, not a peer (ADR 0001). `fct_board_population`'s grain is (board, year), excluding the Scotland total row and the `Male`/`Female` rows (ADR 0007).
 
 On top of the star schema:
 
-- **`mart_board_weekly`**: board totals per week, share within 4 hours computed from the summed counts, never from an average of site-level percentages.
-- **`mart_trends`**: week-on-week change, rolling 4- and 13-week counts and shares, year-on-year (ADR 0009), and each board's rank by share within 4 hours within its own week.
-- **`mart_rates`**: attendances per 100,000 population, matched to each week's own calendar year, with a documented fallback for a year with no estimate yet.
-- **`mart_pipeline_health`**: the latest ingestion run per source, plus last successful run and days since - the only way `reporter` (and Metabase) ever sees pipeline health, without ever being granted access to the `audit` schema directly.
+- `mart_board_weekly`: board totals per week, share within 4 hours computed from the summed counts, never from an average of site-level percentages.
+- `mart_trends`: week-on-week change, rolling 4- and 13-week counts and shares, year-on-year (ADR 0009), and each board's rank by share within 4 hours within its own week.
+- `mart_rates`: attendances per 100,000 population, matched to each week's own calendar year, with a documented fallback for a year with no estimate yet.
+- `mart_pipeline_health`: the latest ingestion run per source, plus last successful run and days since. This is the only way `reporter` (and Metabase) ever sees pipeline health, without being granted access to the `audit` schema directly.
 
 ## Data quality
 
@@ -134,13 +138,13 @@ On top of the star schema:
 | Generic | `unique`/`not_null` on every key and every measure column feeding an arithmetic test; `accepted_values` on `attendance_category` and `sex`, severity `error` |
 | Package (`dbt_utils`, `dbt_expectations`) | Natural-key uniqueness on every model that has one; `relationships` from every fact to every dimension it joins to |
 | Singular | Components sum to PHS's own `All` total; within-4h + over-4h = attendances; wait bands are ordered (over12 ≤ over8 ≤ over4); recomputed percentages match PHS's own within rounding; transformation reconciliation per week; boards sum to the Scotland population row; each board's weekly series has no gaps; `prior_year_week_ending` is always exactly 364 days before `week_ending` |
-| Unit test (dbt 1.8+) | Fixed input rows proving a rolling share is rolling counts divided, not an average of weekly percentages - with a hand-worked calculation in the test's own description |
+| Unit test (dbt 1.8+) | Fixed input rows proving a rolling share is rolling counts divided, not an average of weekly percentages, with the calculation worked through in the test's own description |
 
-Every reconciliation-style test uses a `full outer join` with `is distinct from`, not a plain `join`/`!=`: an inner join silently drops a row that exists on only one side before the `where` clause ever runs, which is exactly the failure a reconciliation test exists to catch. Proved directly, not assumed - a real week was deliberately deleted from `fct_ed_weekly` mid-development, confirmed the old-style test stayed green on that corrupted data, then confirmed the fixed version correctly failed.
+Every reconciliation-style test uses a `full outer join` with `is distinct from`, not a plain `join`/`!=`. An inner join silently drops a row that exists on only one side before the `where` clause runs, which is the exact failure a reconciliation test exists to catch. I proved this directly rather than assuming it: deleted a real week from `fct_ed_weekly` mid-development, confirmed the old-style test stayed green on that corrupted data, then confirmed the fixed version correctly failed.
 
-**Quarantine, not silent drops.** A row that fails validation, or a natural key duplicated within a batch, goes to `raw.rejected_rows` with a reason - the pipeline keeps running, and the audit table's reconciliation check (`rows extracted = rows loaded + rows rejected`) fails the whole run if the numbers don't add up.
+A row that fails validation, or a natural key duplicated within a batch, goes to `raw.rejected_rows` with a reason instead of being dropped silently. The pipeline keeps running, and the audit table's reconciliation check (rows extracted equals rows loaded plus rows rejected) fails the whole run if the numbers don't add up.
 
-**Known PHS data issues and how each is handled:**
+Known PHS data issues and how each is handled:
 
 | Issue | Handling |
 |---|---|
@@ -148,13 +152,13 @@ Every reconciliation-style test uses a `full outer join` with `is distinct from`
 | One duplicate natural key (`G405H`, a site replacement) | Generic batch-level quarantine, not a special case ([ADR 0003](docs/adr/0003-duplicate-natural-key-quarantine.md)) |
 | No suppression/qualifier column in `ae_weekly` | Rule recorded (null, never zero, for the next source that does suppress) for when it's needed ([ADR 0004](docs/adr/0004-null-versus-zero-for-suppressed-values.md)) |
 | Population totals stored as peer rows, in two dimensions at once | Opposite exclusion rule from `ae_weekly`, documented because it looks inconsistent otherwise ([ADR 0007](docs/adr/0007-population-grain.md)) |
-| Health board codes changed in 2019 | Confirmed `ae_weekly` itself only ever carries current-era codes - no translation needed in the fact, only in the board dimension's own history (version 2) |
-| Revisions to past weeks | Idempotent upsert plus an incremental lookback window - proved with `testcontainers`: a second identical run changes nothing, a changed row updates exactly one row |
+| Health board codes changed in 2019 | `ae_weekly` itself only ever carries current-era codes, so no translation is needed in the fact, only in the board dimension's own history (version 2) |
+| Revisions to past weeks | Idempotent upsert plus an incremental lookback window, proved with `testcontainers`: a second identical run changes nothing, a changed row updates exactly one row |
 | 53-week ISO years | Year-on-year by day offset, not week number ([ADR 0009](docs/adr/0009-year-on-year-rule.md)) |
 
 ## Design decisions
 
-Every ADR covers context, the decision, alternatives considered and consequences - interviewers ask "why", and these are the prepared answers.
+Every ADR covers context, the decision, alternatives considered and consequences.
 
 | ADR | Decision |
 |---|---|
@@ -169,30 +173,22 @@ Every ADR covers context, the decision, alternatives considered and consequences
 | [0009](docs/adr/0009-year-on-year-rule.md) | Year-on-year is 364 days earlier, not the same ISO week number |
 | [0010](docs/adr/0010-sqlfluff-dbt-templater.md) | sqlfluff lints dbt SQL with the dbt templater, not the jinja templater |
 
-`learning_log.md` is a separate, shorter record of the bugs behind these decisions and the ones that didn't warrant a full ADR - written for the "walk me through a bug you hit" interview question specifically.
+`learning_log.md` is a shorter, separate record of the bugs behind these decisions, and a few that didn't need a full ADR.
 
 ## Dashboard and orchestration
 
-**Coming next.** Metabase (dashboard) and Dagster (scheduling) are the two pieces of the original design not built yet - see [Limitations and next steps](#limitations-and-next-steps). Once Metabase is connected (read-only, via the `reporter` role) and the four pages from the build spec exist - Scotland overview, board comparison, site drill-down, pipeline health - screenshots go here.
+Metabase (dashboard) and Dagster (scheduling) are the two pieces of the original design I haven't built yet - see [Limitations and next steps](#limitations-and-next-steps). Once Metabase is connected, read-only via the `reporter` role, and the four planned pages exist (Scotland overview, board comparison, site drill-down, pipeline health), screenshots go here.
 
 <!-- TODO: screenshots of the four Metabase pages, once built -->
 <!-- TODO: Dagster asset graph and schedule, once built -->
 
 ## Governance
 
-The PHS data used here is aggregated, open data under the Open Government Licence, with no patient identifiers - there's no personal data in this project to protect. If this were patient-level NHS data instead, the project would need:
-
-- A **Data Protection Impact Assessment** before any processing, and a documented lawful basis under UK GDPR.
-- The **Caldicott principles**: use the minimum data necessary, access on a need-to-know basis, with a named Caldicott Guardian accountable for it.
-- **Pseudonymisation** of identifiers such as the CHI number, with the mapping key held separately from the data itself.
-- **Small-number suppression** in every output, to prevent re-identification from low counts.
-- **Role-based access and row-level security**, not just the schema-level roles this project already has, plus encryption at rest and in transit.
-- **Audit logging of who accessed what**, not just what the pipeline itself did.
-- **Documented retention and deletion rules**, including how a deletion request would actually be carried out across raw, staging and marts.
+The PHS data used here is aggregated, open data under the Open Government Licence, with no patient identifiers, so there's no personal data in this project to protect. If this were patient-level NHS data instead, the project would need a Data Protection Impact Assessment before any processing and a documented lawful basis under UK GDPR, the Caldicott principles (use the minimum data necessary, access on a need-to-know basis, with a named Caldicott Guardian accountable for it), pseudonymisation of identifiers such as the CHI number with the mapping key held separately from the data itself, small-number suppression in every output to prevent re-identification from low counts, role-based access and row-level security on top of the schema-level roles already here, encryption at rest and in transit, audit logging of who accessed what rather than just what the pipeline did, and documented retention and deletion rules, including how a deletion request would actually be carried out across raw, staging and marts.
 
 ## Production translation
 
-This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft stack. Nothing here is Postgres-specific by accident - dbt's cross-database macros (`dbt.dateadd`, `dbt.datediff`) are used deliberately instead of Postgres-only syntax.
+This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft stack. Nothing here is Postgres-specific by accident: dbt's cross-database macros (`dbt.dateadd`, `dbt.datediff`) are used deliberately instead of Postgres-only syntax.
 
 | This project | Would map to |
 |---|---|
@@ -205,14 +201,16 @@ This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft
 
 ## Limitations and next steps
 
-- **`raw` never deletes.** The upsert only inserts and updates; if PHS ever withdrew a row entirely (not a revision, a disappearance), nothing would currently flag it. Since `ae_weekly` is a full-file reload every run, detecting this is possible - comparing each batch's keys against what's already in `raw` and flagging anything missing - just not built yet (Version 2).
-- **Dagster and Metabase are not built yet.** Scheduling currently means running `make run` by hand; the dashboard described in the original build spec doesn't exist. Both are next.
-- **Version 2** also adds: SCD Type 2 for `dim_site` and `dim_health_board` (rebuilt from the lookup's own 2014/2019 code history), model contracts on every mart, dbt unit tests for the rolling-window logic in `mart_trends` beyond the one already written, and a documented `EXPLAIN ANALYZE` tuning example.
+`raw` never deletes. The upsert only inserts and updates, so if PHS ever withdrew a row entirely, rather than revising it, nothing would currently flag it. Since `ae_weekly` is a full-file reload every run, detecting this is possible by comparing each batch's keys against what's already in `raw` and flagging anything missing. Not built yet.
+
+Dagster and Metabase aren't built yet either. Scheduling currently means running `make run` by hand, and the dashboard described in the original design doesn't exist. Both are next.
+
+Beyond that: SCD Type 2 for `dim_site` and `dim_health_board`, rebuilt from the lookup's own 2014/2019 code history, model contracts on every mart, more dbt unit tests for the rolling-window logic in `mart_trends`, and a documented `EXPLAIN ANALYZE` tuning example.
 
 ## Attribution
 
-Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), sourced from **Public Health Scotland**.
+Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), sourced from Public Health Scotland.
 
 PHS's own caveat: these weekly statistics should not be used to monitor performance against the 4-hour A&E access standard, because they cover most but not all A&E activity. This project reports "share seen within 4 hours", never "meeting the 4-hour target".
 
-This project's own code is MIT-licensed - see [LICENSE](LICENSE).
+This project's own code is MIT-licensed, see [LICENSE](LICENSE).
