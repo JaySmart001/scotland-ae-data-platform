@@ -15,6 +15,17 @@
 
 `raw.population` (or whatever the raw table ends up named) keeps every row, as received, per the "raw means as received" principle established in ADR 0001 and ADR 0002 - the grain decision applies at the fact build, not at ingestion.
 
+## Relationship to ADR 0001
+
+Side by side, these two decisions look inconsistent: `fct_ed_weekly` stores the components (`Unplanned`, `New planned`) and excludes the total (`All`); `fct_board_population` stores the total (`Sex='All'`) and excludes the components (`Male`, `Female`). Same "a total mixed in with its parts" shape, opposite choice of which side to keep.
+
+The rule actually being followed is the same in both cases, and it isn't "always keep the components": it's **never store a total alongside the parts it totals, in the same table** - whichever side of that split matches the grain the fact actually needs.
+
+- `fct_ed_weekly` needs the planned/unplanned breakdown - the spec's dashboard pages and the whole point of tracking `AttendanceCategory` separately from a single attendance count is to see that split. The components are the grain; the total (`All`) is derived from them at query time.
+- `fct_board_population` is only ever used as a denominator for attendances-per-100,000, at board-year level. There is no page or calculation anywhere in this project that needs a sex breakdown of population. The grain is board-year, full stop - and PHS's own `Sex='All'` row is already that total, computed and qualifier-flagged (`SexQF='d'`) by the source itself. Deriving it by summing `Male` + `Female` ourselves would just recompute, less directly, a number PHS already publishes.
+
+Put another way: the question to ask for any total-vs-parts split is "what does this fact's grain actually need to answer?", not "which side looks more atomic." Here, that question has two different answers for two different facts, and both still satisfy "never mix a total with its parts in one table."
+
 ## Alternatives considered
 
 **Keep the Male/Female breakdown in the fact, in case a future page wants it.** Rejected for now, consistent with "don't scaffold future tasks early": nothing in the current spec's dashboard pages (Scotland overview, board comparison, site drill-down, pipeline health) uses a sex breakdown. If that changes, the fix is widening the fact's key to include `Sex` and filtering `Sex != 'All'`, a small change against data already in `raw`.
