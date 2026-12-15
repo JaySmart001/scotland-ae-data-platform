@@ -138,7 +138,7 @@ Create these in a versioned SQL init script, so the setup is reproducible.
 | `dim_site` | Dimension: Type 1 (current values) in version 1, SCD Type 2 in version 2 | Site in version 1; version of a site in version 2 | Site code, name, board; valid_from, valid_to, is_current added in version 2 |
 | `dim_health_board` | Dimension: Type 1 in version 1, SCD Type 2 in version 2 | Board in version 1; version of a board in version 2 | Board code, name; validity dates added in version 2 |
 | `dim_attendance_category` | Dimension: Type 1 | One row per `AttendanceCategory` value (`Unplanned`, `New planned`; `All` is not loaded into the fact) | Category code, description |
-| `fct_board_population` | Fact | Board per year | Population estimate, population_year |
+| `fct_board_population` | Fact | Real health board per year. Excludes the `HB='S92000003'` (Scotland) and `Sex` in `{'Male', 'Female'}` rows - both are totals of the kept rows, not peers (same pattern as `AttendanceCategory`, see ADR 0007) | Population estimate, population_year |
 
 ### Concepts you must be able to explain
 
@@ -187,6 +187,7 @@ Set severity: `warn` for checks that shouldn't stop the pipeline, and `error` fo
 - Duplicate natural keys within a batch (for example `TreatmentLocation` `G405H`, week ending 2015-05-03): quarantine all copies with reason `duplicate_natural_key` before the upsert runs, rather than special-casing the site. See [ADR 0003](adr/0003-duplicate-natural-key-quarantine.md).
 - `AttendanceCategory`'s `All` value is a total of the other categories present at that site-week (confirmed with zero exceptions across 18,478 multi-category site-weeks), not a peer category. Store the atomic components (`Unplanned`, `New planned`) and derive totals; never sum across all `AttendanceCategory` values. See [ADR 0001](adr/0001-fct-ed-weekly-grain.md).
 - `New planned` as a distinct category starts 2020-11-08; before that date every site-week has only `All` and `Unplanned`. The dashboard should note that totals stay continuous across this date but the planned/unplanned breakdown only exists from November 2020.
+- The population lookup has the same total-stored-as-a-peer-row pattern, doubled: `HB='S92000003'` (Scotland) sums the 14 real boards, and `Sex='All'` sums `Male` + `Female` (confirmed with zero exceptions across 135 and 675 combinations respectively). Unlike `ae_weekly`, this resource's own `HBQF`/`SexQF` qualifier columns mark exactly which rows are the derived totals (`'d'`). `fct_board_population` excludes both. See [ADR 0007](adr/0007-population-grain.md).
 - Revisions to previous weeks: handled by the upsert and the incremental lookback window.
 - Health board code changes over time (2014 and 2019 board codes): version 1 maps every site to its current board. Version 2 rebuilds board history from the lookup's 2014 and 2019 code columns. Confirmed by exploration check (g): `ae_weekly` itself only ever contains current (2019-era) board codes, so this history comes entirely from the board lookup, not from reconciling two code eras inside the fact.
 - Sites opening, closing or changing type: the no-gaps test must allow for this. `G405H` (Queen Elizabeth University Hospital) replacing the Southern General Hospital on 2 May 2015 is a confirmed example, documented in [ADR 0003](adr/0003-duplicate-natural-key-quarantine.md) and [ADR 0005](adr/0005-site-and-board-lookup-sources.md).
@@ -360,10 +361,10 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 - [x] Read the data dictionary and confirm the natural key with a duplicate check, before writing the upsert. Done: `exploration/01_natural_key_check.py`, see ADRs 0001-0005
 - [x] Check whether `resource_show` returns `last_modified` or only `metadata_modified`. Use the API for incremental change checks and the CSV download for full reloads, and record the choice in a decision record. See [ADR 0006](adr/0006-ae-weekly-extraction-path.md)
 - [x] CKAN client with pagination, timeouts and retries
-- [ ] Landing zone writes, validation and quarantine
+- [x] Landing zone writes, validation and quarantine
 - [ ] Idempotent upsert into raw on the confirmed key (with its unique constraint), updating only rows whose hash changed and setting `_updated_at`
 - [ ] `audit.pipeline_runs` table, with the ingestion reconciliation check (extracted = loaded + rejected)
-- [ ] Unit tests for the client and validation
+- [x] Unit tests for the client and validation
 
 **Modelling**
 - [ ] dbt project and sources, with freshness on `_updated_at` (warn after 8 days, error after 15)
@@ -376,7 +377,7 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 - [ ] Generic, package and singular tests
 - [ ] Transformation reconciliation: attendances in raw equal attendances in the fact, per week
 - [ ] Year-on-year rule, decided before building it: same ISO week or 364 days earlier, with 53-week years handled, recorded in a decision record
-- [ ] Population rule: latest available year, stored as `population_year` in the mart and shown on the dashboard
+- [ ] Population rule: latest available year, stored as `population_year` in the mart and shown on the dashboard. Grain confirmed by exploration: natural key `(Year, HB, Sex)`, fact keeps `HB != 'S92000003' AND Sex = 'All'` only - see [ADR 0007](adr/0007-population-grain.md)
 - [ ] Analysis marts with LAG, rolling windows, year-on-year and rates per 100,000. Rolling shares are rolling counts divided by rolling counts, never an average of weekly percentages
 - [ ] Incremental fact model driven by `_updated_at`, with an 8-week lookback as a safety net
 

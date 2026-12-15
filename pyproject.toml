@@ -5,6 +5,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["ingestion"]
 
+[tool.setuptools.package-data]
+ae_pipeline = ["py.typed"]
+
 [project]
 name = "scotland-ae-data-platform"
 version = "0.1.0"

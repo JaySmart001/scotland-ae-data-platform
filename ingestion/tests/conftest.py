@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,11 @@ def load_fixture(name: str) -> dict[str, Any]:
     with (FIXTURES_DIR / name).open() as f:
         loaded: dict[str, Any] = json.load(f)
         return loaded
+
+
+def load_csv_fixture(name: str) -> list[dict[str, str]]:
+    with (FIXTURES_DIR / name).open(newline="") as f:
+        return list(csv.DictReader(f))
 
 
 @pytest.fixture
