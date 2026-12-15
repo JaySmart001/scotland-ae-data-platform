@@ -96,6 +96,22 @@ jobs:
       #   protected against. Confirmed this alone did not fully fix it -
       #   kept anyway since it removes one variable and costs nothing.
       - run: docker pull postgres:16
+      # Temporary diagnostic: pre-pull and pre-flight a plain postgres:16
+      # container the same way testcontainers does, but with docker logs
+      # and inspect actually captured - neither pre-pulling the image nor
+      # disabling Ryuk (above) fixed the real exit-137 failure on this
+      # runner, so this exists to see the container's own stated exit
+      # reason directly instead of guessing at a third mitigation blind.
+      # Remove once the real cause is found and fixed.
+      - name: Diagnose a plain postgres:16 container on this runner
+        run: |
+          free -h
+          docker run -d --name diag-postgres -e POSTGRES_PASSWORD=x postgres:16
+          sleep 10
+          docker ps -a --filter name=diag-postgres
+          docker inspect diag-postgres --format '{{json .State}}'
+          docker logs diag-postgres
+          docker rm -f diag-postgres
       - run: uv run pytest --cov=ae_pipeline --cov-report=term-missing
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
