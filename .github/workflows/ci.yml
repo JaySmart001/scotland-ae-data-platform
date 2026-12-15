@@ -11,6 +11,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Least privilege for the GITHUB_TOKEN, same principle as the database
+# roles: read-only by default. publish-docs below overrides this with
+# the two write permissions it specifically needs (pages, id-token) -
+# a job-level permissions block fully replaces this one for that job,
+# it doesn't add to it, so that job isn't actually broader than it looks.
+permissions:
+  contents: read
+
 env:
   # The warehouse Postgres, exposed on the host port (not the internal
   # docker-compose network) because the host-venv steps (ruff/mypy/
@@ -42,6 +50,11 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Generous but bounded: a hung step (a wedged docker compose wait
+    # loop, a dbt build that never returns) fails the run instead of
+    # tying up a runner for hours. The slowest real run so far, with
+    # every step above, is a couple of minutes.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -109,6 +122,7 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       pages: write
       id-token: write
