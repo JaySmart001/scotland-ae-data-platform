@@ -77,7 +77,19 @@ jobs:
       # runner already provides - entirely separate from the
       # docker-compose Postgres step 4 starts below, so ordering between
       # them doesn't matter.
+      #
+      # TESTCONTAINERS_RYUK_DISABLED: a real failure first surfaced here,
+      # not a hypothetical one - testcontainers' own cleanup sidecar
+      # (Ryuk) killed the Postgres container seconds after creating it
+      # (exit 137, then "container is not running" on the readiness
+      # exec), only on the GitHub-hosted runner, never locally. This is
+      # a known Ryuk-on-CI failure mode, not this project's bug. Disabling
+      # Ryuk is safe here specifically because the runner's whole VM
+      # (containers included) is destroyed at the end of the job anyway -
+      # there's nothing left over for Ryuk to have protected against.
       - run: uv run pytest --cov=ae_pipeline --cov-report=term-missing
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: "true"
 
       # 4. Start the warehouse Postgres (schemas, roles and grants come
       # from infra/postgres/init/ via docker-entrypoint-initdb.d, same
