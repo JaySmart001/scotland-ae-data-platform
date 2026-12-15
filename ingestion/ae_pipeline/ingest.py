@@ -30,6 +30,11 @@ class ReconciliationError(Exception):
 
 
 def _last_known_last_modified(settings: Settings, source: SourceConfig) -> datetime | None:
+    # Reads the already-committed raw table, not audit.pipeline_runs: a
+    # failed run always rolls back (and the reconciliation check above
+    # runs before commit too), so a failed attempt can never move this
+    # value. The next run always sees the last *successful* load, and
+    # retries rather than skipping forever.
     with loader_connection(settings) as conn, conn.cursor() as cur:
         cur.execute(f"SELECT max(_source_last_modified) FROM {source.raw_table}")
         row = cur.fetchone()
@@ -100,15 +105,23 @@ def ingest_source(
             load_result = load_module.load_batch(
                 conn, source, result, batch_id, resource_id, source_last_modified
             )
-            conn.commit()
 
-        rows_loaded = load_result.inserted + load_result.updated + load_result.unchanged
-        if result.extracted_count != rows_loaded + load_result.rejected:
-            raise ReconciliationError(
-                f"{source.name}: extracted {result.extracted_count} but "
-                f"loaded {rows_loaded} + rejected {load_result.rejected} "
-                f"= {rows_loaded + load_result.rejected}"
-            )
+            # Checked before commit, not after: if load_batch's counts
+            # don't add up, that data is not trustworthy and must not
+            # land in raw. Checking after commit would mean a
+            # reconciliation failure still updates raw's
+            # _source_last_modified, which the next run's change check
+            # reads - a "failed" run would then look like it succeeded
+            # and get skipped forever instead of retried.
+            rows_loaded = load_result.inserted + load_result.updated + load_result.unchanged
+            if result.extracted_count != rows_loaded + load_result.rejected:
+                raise ReconciliationError(
+                    f"{source.name}: extracted {result.extracted_count} but "
+                    f"loaded {rows_loaded} + rejected {load_result.rejected} "
+                    f"= {rows_loaded + load_result.rejected}"
+                )
+
+            conn.commit()
 
         audit.finish_run(
             settings,

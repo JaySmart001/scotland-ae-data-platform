@@ -24,7 +24,7 @@ from ae_pipeline.db import loader_connection
 from ae_pipeline.ingest import ingest_source
 from ae_pipeline.load import load_batch
 from ae_pipeline.migrate import run_migrations
-from ae_pipeline.sources import AE_WEEKLY
+from ae_pipeline.sources import AE_WEEKLY, POPULATION
 from ae_pipeline.validate import validate_batch
 from psycopg import sql
 from testcontainers.community.postgres import PostgresContainer
@@ -91,7 +91,9 @@ def pg_settings() -> Generator[Settings, None, None]:
 @pytest.fixture
 def clean_db(pg_settings: Settings) -> Settings:
     with loader_connection(pg_settings) as conn, conn.cursor() as cur:
-        cur.execute("TRUNCATE raw.ae_weekly, raw.rejected_rows")
+        cur.execute(
+            "TRUNCATE raw.ae_weekly, raw.ae_sites, raw.health_board, raw.population, raw.rejected_rows"
+        )
         cur.execute("TRUNCATE audit.pipeline_runs")
         conn.commit()
     return pg_settings
@@ -130,12 +132,12 @@ def test_changing_one_row_updates_exactly_one_and_moves_its_updated_at(clean_db:
 
     with loader_connection(clean_db) as conn, conn.cursor() as cur:
         cur.execute(
-            "SELECT _updated_at FROM raw.ae_weekly "
+            "SELECT _ingested_at, _updated_at FROM raw.ae_weekly "
             "WHERE treatment_location = 'A210H' AND attendance_category = 'Unplanned'"
         )
         row = cur.fetchone()
         assert row is not None
-        original_updated_at = row[0]
+        original_ingested_at, original_updated_at = row
 
     revised_rows = copy.deepcopy(rows)
     for revised_row in revised_rows:
@@ -153,14 +155,17 @@ def test_changing_one_row_updates_exactly_one_and_moves_its_updated_at(clean_db:
 
     with loader_connection(clean_db) as conn, conn.cursor() as cur:
         cur.execute(
-            "SELECT number_of_attendances, _updated_at FROM raw.ae_weekly "
+            "SELECT number_of_attendances, _ingested_at, _updated_at FROM raw.ae_weekly "
             "WHERE treatment_location = 'A210H' AND attendance_category = 'Unplanned'"
         )
         row = cur.fetchone()
         assert row is not None
-        number_of_attendances, new_updated_at = row
+        number_of_attendances, new_ingested_at, new_updated_at = row
         assert number_of_attendances == 999
         assert new_updated_at > original_updated_at
+        # A revision must never reset _ingested_at - that would make the
+        # freshness check ("new data arrived") mean something different.
+        assert new_ingested_at == original_ingested_at
 
         cur.execute(
             "SELECT _updated_at FROM raw.ae_weekly "
@@ -290,3 +295,186 @@ def test_ingest_source_skips_when_resource_is_unchanged(clean_db: Settings, tmp_
         cur.execute("SELECT status FROM audit.pipeline_runs WHERE source = 'ae_weekly' ORDER BY id")
         statuses = [r[0] for r in cur.fetchall()]
         assert statuses == ["succeeded", "skipped"]
+
+
+@responses.activate
+def test_a_failed_run_followed_by_an_unchanged_source_still_loads(clean_db: Settings, tmp_path: Path) -> None:
+    # The skip check reads max(_source_last_modified) from the already-
+    # committed raw table (see the comment in ingest._last_known_last_modified),
+    # not the last audit row of any status. This proves it: a failed run
+    # must not make the next, still-unchanged-looking run skip forever.
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={
+            "success": True,
+            "result": {"url": CSV_DOWNLOAD_URL, "last_modified": "2026-12-08T09:44:32.163363"},
+        },
+    )
+    # First attempt: missing a required column -> SchemaDriftError before
+    # anything commits.
+    responses.add(
+        responses.GET,
+        CSV_DOWNLOAD_URL,
+        body=(FIXTURES_DIR / "ae_weekly_missing_column.csv").read_text(),
+    )
+    # Second attempt, same last_modified as the failed run: the real,
+    # valid fixture.
+    responses.add(responses.GET, CSV_DOWNLOAD_URL, body=(FIXTURES_DIR / "ae_weekly_sample.csv").read_text())
+
+    try:
+        ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)
+        raise AssertionError("expected the first attempt to fail on schema drift")
+    except Exception:
+        pass
+
+    with loader_connection(clean_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM raw.ae_weekly")
+        row = cur.fetchone()
+        assert row is not None
+        assert row[0] == 0  # nothing committed from the failed attempt
+
+    ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)
+
+    with loader_connection(clean_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM raw.ae_weekly")
+        row = cur.fetchone()
+        assert row is not None
+        assert row[0] == 4  # the retry actually loaded, rather than being skipped
+
+        cur.execute("SELECT status FROM audit.pipeline_runs WHERE source = 'ae_weekly' ORDER BY id")
+        statuses = [r[0] for r in cur.fetchall()]
+        assert statuses == ["failed", "succeeded"]
+
+
+@responses.activate
+def test_reconciliation_error_rolls_back_and_marks_the_run_failed(
+    clean_db: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import ae_pipeline.ingest as ingest_module
+    import ae_pipeline.load as load_module
+
+    real_load_batch = load_module.load_batch
+
+    def _lying_load_batch(*args: object, **kwargs: object) -> object:
+        # Run the real load (so it genuinely writes within this
+        # transaction), then misreport the counts, forcing extracted !=
+        # loaded + rejected. This must roll back, not just warn.
+        result = real_load_batch(*args, **kwargs)  # type: ignore[arg-type]
+        result.unchanged += 1000
+        return result
+
+    monkeypatch.setattr(load_module, "load_batch", _lying_load_batch)
+
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={
+            "success": True,
+            "result": {"url": CSV_DOWNLOAD_URL, "last_modified": "2026-12-08T09:44:32.163363"},
+        },
+    )
+    responses.add(responses.GET, CSV_DOWNLOAD_URL, body=(FIXTURES_DIR / "ae_weekly_sample.csv").read_text())
+
+    try:
+        ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)
+        raise AssertionError("expected ReconciliationError")
+    except ingest_module.ReconciliationError:
+        pass
+
+    with loader_connection(clean_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM raw.ae_weekly")
+        row = cur.fetchone()
+        assert row is not None
+        assert row[0] == 0  # the misreported load rolled back, nothing committed
+
+        cur.execute("SELECT status, error_message FROM audit.pipeline_runs WHERE source = 'ae_weekly'")
+        audit_row = cur.fetchone()
+        assert audit_row is not None
+        status, error_message = audit_row
+        assert status == "failed"
+        assert "extracted" in error_message
+
+
+@responses.activate
+def test_ingest_source_handles_a_json_lookup_source(clean_db: Settings, tmp_path: Path) -> None:
+    # ae_sites is a JSON (datastore_search_all) source, not CSV - this
+    # exercises the other branch of _extract_rows, which the ae_weekly
+    # tests above never touch.
+    ae_sites_url = "https://www.opendata.nhs.scot/dataset/.../download/ae_sites.csv"
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={"success": True, "result": {"url": ae_sites_url, "last_modified": "2025-09-10T08:18:46.49"}},
+    )
+    responses.add(
+        responses.GET,
+        "https://www.opendata.nhs.scot/api/3/action/datastore_search",
+        json={
+            "success": True,
+            "result": {
+                "total": 1,
+                "records": [
+                    {
+                        "_id": 1,
+                        "HB": "S08000031",
+                        "TreatmentLocationName": "Queen Elizabeth University Hospital",
+                        "TreatmentLocationCode": "G405H",
+                        "TreatmentLocationPostcode": "G51 4TF",
+                        "CurrentDepartmentType": "Type 1",
+                        "FileType": "Episode",
+                        "Comments": "None",
+                        "Status": "Open",
+                    }
+                ],
+            },
+        },
+    )
+
+    ingest_source("ae_sites", settings=clean_db, landing_dir=tmp_path)
+
+    with loader_connection(clean_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM raw.ae_sites")
+        row = cur.fetchone()
+        assert row is not None
+        assert row[0] == 1
+
+        # No rejected rows for this batch - exercises _write_rejected_rows's
+        # early return, which the ae_weekly tests (always 5 rejects) never do.
+        cur.execute("SELECT count(*) FROM raw.rejected_rows")
+        rejected_row = cur.fetchone()
+        assert rejected_row is not None
+        assert rejected_row[0] == 0
+
+
+def test_load_batch_handles_populations_age_breakdown_extra_column(clean_db: Settings) -> None:
+    # POPULATION is the one source with extra_columns (ADR 0007's
+    # age_breakdown JSONB) - the other load tests all use AE_WEEKLY,
+    # which has none, so this is the only test that exercises that
+    # branch of load_batch.
+    record_dict = {"Year": 2026, "HB": "S92000003", "HBQF": "d", "Sex": "All", "SexQF": "d", "AllAges": 100}
+    record_dict.update({f"Age{i}": 1 for i in range(90)})
+    record_dict["Age90plus"] = 1
+    result = validate_batch([record_dict], POPULATION.model)
+    assert result.loaded_count == 1
+
+    with loader_connection(clean_db) as conn:
+        load_result = load_batch(conn, POPULATION, result, "batch-1", "resource-x", SOURCE_LAST_MODIFIED)
+        conn.commit()
+
+    assert load_result.inserted == 1
+
+    with loader_connection(clean_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT age_breakdown->>'Age0', age_breakdown->>'Age90plus' FROM raw.population")
+        row = cur.fetchone()
+        assert row is not None
+        assert row == ("1", "1")
+
+
+def test_run_migrations_is_idempotent(pg_settings: Settings) -> None:
+    # pg_settings already applied every migration once, in its own
+    # fixture setup - calling it again must apply nothing, exercising
+    # the "already applied, skip" branch for every migration file.
+    applied_again = run_migrations(pg_settings)
+
+    assert applied_again == []

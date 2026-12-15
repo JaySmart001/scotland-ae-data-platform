@@ -10,6 +10,9 @@ run and bloat stays low. Insert/update/unchanged counts are computed
 from a LEFT JOIN against the temp table before the upsert runs, in the
 same transaction, rather than inferred from the upsert's own side
 effects.
+
+A per-source pg_advisory_xact_lock is taken first, so a manual run and
+a scheduled run for the same source can never load concurrently.
 """
 
 from __future__ import annotations
@@ -52,6 +55,14 @@ def load_batch(
     source_resource_id: str,
     source_last_modified: datetime,
 ) -> LoadResult:
+    # Transaction-scoped: held until this transaction commits or rolls
+    # back, so a manual run and a scheduled run for the same source can
+    # never interleave their COPY/upsert against the same raw table.
+    # Different sources use different lock keys (hashtext(source.name)),
+    # so they never block each other.
+    with conn.cursor() as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (source.name,))
+
     _write_rejected_rows(conn, source.name, batch_id, result)
 
     direct_columns = _direct_db_columns(source)
@@ -100,6 +111,11 @@ def load_batch(
         to_insert, to_update, unchanged = cur.fetchone()  # type: ignore[misc]
 
         all_columns = direct_columns + extra_columns + list(_METADATA_COLUMNS)
+        # _ingested_at is deliberately not in set_clause or _METADATA_COLUMNS:
+        # a revision must move _updated_at but never reset when the row was
+        # first ingested. On conflict, only the business columns, _row_hash,
+        # _batch_id and _source_last_modified move (from EXCLUDED), plus
+        # _updated_at = now() added explicitly below.
         set_clause = ", ".join(
             f"{col} = EXCLUDED.{col}" for col in direct_columns + extra_columns + list(_METADATA_COLUMNS)
         )
