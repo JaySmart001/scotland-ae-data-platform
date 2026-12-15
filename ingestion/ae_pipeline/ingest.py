@@ -141,12 +141,12 @@ def ingest_source(
         raise
 
 
-def main() -> None:
+def main() -> None:  # pragma: no cover - CLI entry point, exercised via the Makefile/Docker, not pytest
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True, choices=sorted(ALL_SOURCES))
     args = parser.parse_args()
     ingest_source(args.source)
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     main()

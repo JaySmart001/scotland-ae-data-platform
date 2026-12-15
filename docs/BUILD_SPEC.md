@@ -291,7 +291,7 @@ Power BI Desktop runs only on Windows. If you want Power BI or Tableau evidence 
 
 **Architecture decision records (ADRs)**: short files in `docs/adr/`, one per decision: ELT over ETL, Postgres, dbt, Dagster over Airflow, incremental lookback window, null versus zero for suppressed values, plus the ones written from the natural key exploration (fact grain, natural key, duplicate quarantine, site and board lookup sources). Each one covers the context, the decision, the alternatives and the consequences. Interviewers often ask "why" questions, and these are your prepared answers.
 
-**Makefile targets**: `up`, `down`, `ingest`, `dbt-build`, `test`, `lint`, `docs`, `reset`. One command per job means anyone can run your project.
+**Makefile targets**: `up`, `down`, `ingest`, `ingest-all`, `run`, `dbt-build`, `test`, `lint`, `docs`, `reset`. `run` is `migrate` then `ingest-all` (every source) then `dbt-build`, in that order, stopping at the first failure - the single command the definition of done and the README quick start both rely on. One command per job means anyone can run your project.
 
 ### Repository layout
 
