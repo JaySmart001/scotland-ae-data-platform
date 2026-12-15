@@ -1,0 +1,22 @@
+{
+  "success": true,
+  "result": {
+    "total": 2,
+    "records": [
+      {
+        "_id": 1,
+        "HB": "S08000031",
+        "TreatmentLocationName": "Queen Elizabeth University Hospital",
+        "TreatmentLocationCode": "G405H",
+        "Status": "Open"
+      },
+      {
+        "_id": 2,
+        "HB": "S08000015",
+        "TreatmentLocationName": "University Hospital Ayr",
+        "TreatmentLocationCode": "A210H",
+        "Status": "Open"
+      }
+    ]
+  }
+}

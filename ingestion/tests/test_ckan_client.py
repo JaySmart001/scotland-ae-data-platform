@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import requests
 import responses
-from ae_pipeline.ckan_client import CKANClient, CKANError, CKANPaginationError
+from ae_pipeline.ckan_client import CKANClient, CKANDownloadError, CKANError, CKANPaginationError
 from responses import matchers
 
 from .conftest import load_fixture
@@ -150,3 +151,73 @@ def test_download_csv_streams_to_destination(client: CKANClient, tmp_path: Path)
 
     assert result == destination
     assert destination.read_text() == "WeekEndingDate,TreatmentLocation\n20150222,A210H\n"
+    assert not destination.with_name(destination.name + ".part").exists()
+
+
+@responses.activate
+def test_download_csv_dropped_connection_leaves_nothing_behind(client: CKANClient, tmp_path: Path) -> None:
+    # Content-Length claims more bytes than the body actually has. requests
+    # itself detects this gap mid-stream and raises ChunkedEncodingError -
+    # a realistic stand-in for a connection dropping partway through -
+    # before download_csv's own explicit length check ever runs. The
+    # broad except in download_csv must still clean up the temp file.
+    responses.add(
+        responses.GET,
+        CSV_DOWNLOAD_URL,
+        body="WeekEndingDate,TreatmentLocation\n20150222,A210H\n",
+        headers={"Content-Length": "9999"},
+    )
+
+    destination = tmp_path / "landing" / "ae_weekly.csv"
+
+    try:
+        client.download_csv(CSV_DOWNLOAD_URL, destination)
+        raise AssertionError("expected an exception from the dropped connection")
+    except requests.exceptions.ChunkedEncodingError:
+        pass
+
+    assert not destination.exists()
+    assert not destination.with_name(destination.name + ".part").exists()
+
+
+class _FakeShortReadResponse:
+    """A response-like object that completes without a protocol error but
+    delivers fewer bytes than its own Content-Length header claims.
+    Real urllib3 happens to catch every Content-Length mismatch
+    (confirmed by test_download_csv_dropped_connection_leaves_nothing_behind
+    above, both over- and under-claiming), so this scenario can't be
+    constructed through `responses`. It still exercises download_csv's own
+    explicit check, which is a backstop for whatever client/server
+    combination does let a short read through silently.
+    """
+
+    headers = {"Content-Length": "9999"}
+
+    def raise_for_status(self) -> None:
+        pass
+
+    def iter_content(self, chunk_size: int) -> list[bytes]:
+        return [b"short"]
+
+    def __enter__(self) -> _FakeShortReadResponse:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        pass
+
+
+def test_download_csv_rejects_length_mismatch_with_no_protocol_error(
+    client: CKANClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(client.session, "get", lambda *a, **k: _FakeShortReadResponse())
+
+    destination = tmp_path / "landing" / "ae_weekly.csv"
+
+    try:
+        client.download_csv(CSV_DOWNLOAD_URL, destination)
+        raise AssertionError("expected CKANDownloadError")
+    except CKANDownloadError as exc:
+        assert "expected 9999" in str(exc)
+
+    assert not destination.exists()
+    assert not destination.with_name(destination.name + ".part").exists()

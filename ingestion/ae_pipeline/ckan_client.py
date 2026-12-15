@@ -12,6 +12,7 @@ from typing import Any
 
 import requests
 from requests.adapters import HTTPAdapter
+from urllib3 import BaseHTTPResponse
 from urllib3.util.retry import Retry
 
 from ae_pipeline.config import Settings
@@ -25,13 +26,43 @@ class CKANPaginationError(Exception):
     """datastore_search did not return as many rows as CKAN reported."""
 
 
+class CKANDownloadError(Exception):
+    """A CSV download finished with fewer bytes than Content-Length promised."""
+
+
+class _BoundedRetry(Retry):
+    """Retry that caps how long a server's Retry-After header can make a
+    single retry wait. respect_retry_after_header otherwise sleeps for
+    whatever the server sends, and a misconfigured or hostile server
+    sending an hour-long value would stall a scheduled run for an hour.
+    """
+
+    def __init__(self, *args: Any, max_retry_after: float = 30.0, **kwargs: Any) -> None:
+        self.max_retry_after = max_retry_after
+        super().__init__(*args, **kwargs)
+
+    def get_retry_after(self, response: BaseHTTPResponse) -> float | None:
+        retry_after = super().get_retry_after(response)
+        if retry_after is None:
+            return None
+        return min(retry_after, self.max_retry_after)
+
+    def new(self, **kwargs: Any) -> _BoundedRetry:
+        # urllib3 builds a fresh Retry object for each subsequent attempt
+        # via new(); max_retry_after must survive that or the cap only
+        # applies to the first retry.
+        kwargs.setdefault("max_retry_after", self.max_retry_after)
+        return super().new(**kwargs)
+
+
 def _build_session(settings: Settings) -> requests.Session:
-    retry = Retry(
+    retry = _BoundedRetry(
         total=settings.http_max_retries,
         status_forcelist=[429, 500, 502, 503, 504],
         backoff_factor=settings.http_backoff_factor,
         respect_retry_after_header=True,
         allowed_methods=["GET"],
+        max_retry_after=settings.http_max_retry_after,
     )
     session = requests.Session()
     adapter = HTTPAdapter(max_retries=retry)
@@ -75,6 +106,12 @@ class CKANClient:
         sort must be deterministic (CKAN always has _id): without one,
         offset paging over a changing or re-sorted result set can skip or
         repeat rows between pages.
+
+        If PHS revises the resource while this is mid-read, CKAN's
+        reported total can change between pages. That is indistinguishable
+        from an actual short read, so both raise CKANPaginationError by
+        design - fail this run and let the next scheduled run retry with
+        a consistent snapshot, rather than silently load a partial result.
         """
         records: list[dict[str, Any]] = []
         offset = 0
@@ -101,11 +138,41 @@ class CKANClient:
         return records
 
     def download_csv(self, download_url: str, destination: Path) -> Path:
-        """Stream a resource's full CSV to disk, unchanged (for the landing zone)."""
+        """Stream a resource's full CSV to destination, atomically.
+
+        The landing zone must never contain a partial file: status-code
+        retries don't cover a connection dropping mid-stream. Download to
+        a temporary file in the same directory, check the byte count
+        against Content-Length when the server sends one, and only then
+        rename into place - a rename on the same filesystem is atomic, so
+        a failed download can never leave a truncated file at destination.
+        """
         destination.parent.mkdir(parents=True, exist_ok=True)
-        with self.session.get(download_url, stream=True, timeout=self._timeout) as response:
-            response.raise_for_status()
-            with destination.open("wb") as f:
-                for chunk in response.iter_content(chunk_size=1024 * 1024):
-                    f.write(chunk)
+        temp_path = destination.with_name(destination.name + ".part")
+
+        try:
+            with self.session.get(download_url, stream=True, timeout=self._timeout) as response:
+                response.raise_for_status()
+                expected_size = response.headers.get("Content-Length")
+
+                bytes_written = 0
+                with temp_path.open("wb") as f:
+                    # iter_content itself raises on a genuine mid-stream
+                    # drop (requests detects the gap against Content-Length
+                    # and raises ChunkedEncodingError) - the except below
+                    # covers that, not just the explicit check after it.
+                    for chunk in response.iter_content(chunk_size=1024 * 1024):
+                        f.write(chunk)
+                        bytes_written += len(chunk)
+
+                if expected_size is not None and bytes_written != int(expected_size):
+                    raise CKANDownloadError(
+                        f"Downloaded {bytes_written} bytes from {download_url}, "
+                        f"expected {expected_size} (Content-Length)"
+                    )
+        except Exception:
+            temp_path.unlink(missing_ok=True)
+            raise
+
+        temp_path.rename(destination)
         return destination

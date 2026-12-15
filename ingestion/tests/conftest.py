@@ -19,12 +19,12 @@ def load_fixture(name: str) -> dict[str, Any]:
 
 @pytest.fixture
 def client() -> CKANClient:
-    # Tiny backoff/retry counts so tests exercise real retry behaviour
-    # without the test suite actually sleeping through exponential backoff.
+    # backoff_factor=0 so tests exercise real retry behaviour without the
+    # suite actually sleeping through exponential backoff.
     settings = Settings(
         ckan_base_url="https://www.opendata.nhs.scot",
         http_max_retries=3,
-        http_backoff_factor=0.01,
+        http_backoff_factor=0.0,
         http_connect_timeout=1.0,
         http_read_timeout=1.0,
     )

@@ -38,7 +38,7 @@ The question it answers: how are attendances and the share of patients waiting o
 | Weekly A&E Activity and Waiting Times (CKAN resource `a5f7ca94-c810-41b5-a7c9-25c18d43e5a4`) | Attendances and waits over 4, 8 and 12 hours by ED site and week | Weekly, published on Tuesdays with a 9 day lag |
 | NHS Scotland Accident & Emergency Sites (package `nhs-scotland-accident-emergency-sites`, resource `1a4e3f48-3d9b-4769-80e9-3ef6d27852fe`) | Site names, health board, open/closed status, and a Comments column documenting site transitions | Occasional. Confirmed by exploration to cover every `TreatmentLocation` code in the A&E data, including closed sites; used instead of the generic "Current NHS Hospitals in Scotland" lookup (`hospital-codes` package), which has no closed-site history |
 | Health Board 2014 - Health Board 2019 (package `geography-codes-and-labels`, resource `652ff726-e676-4a20-abda-435b98dd7bdc`) | Board names and codes, including which codes were superseded and when | Occasional |
-| NRS population estimates by health board | Population, so you can compute attendances per 100,000 | Yearly. Resource ID not yet confirmed |
+| NRS population estimates by health board (package `population-estimates`, resource `27a72cc8-d6d8-430c-8b4f-3109a9ceadb1`, "Health Board (2019) Population Estimates") | Population, so you can compute attendances per 100,000 | Yearly. 2,025 rows, confirmed via `datastore_search` |
 
 All four are on opendata.nhs.scot, which runs on CKAN and exposes the same API for every dataset. The site and health board lookup resource IDs above were confirmed by `exploration/01_natural_key_check.py`, checks (f) and (g); the population resource ID is still to be confirmed.
 
@@ -356,7 +356,7 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 - [x] Init scripts for schemas, roles and grants. Verified against a live container: loader can write raw/audit, transformer reads raw via default privileges but cannot write it, transformer writes the dbt schemas, reporter reads marts via default privileges but cannot touch raw or write marts
 
 **Ingestion**
-- [ ] Confirm resource IDs for the weekly A&E data and the three lookups. Done for the A&E data, the site lookup and the health board lookup (see Sources table); the NRS population lookup is still to be confirmed
+- [x] Confirm resource IDs for the weekly A&E data and the three lookups (see Sources table)
 - [x] Read the data dictionary and confirm the natural key with a duplicate check, before writing the upsert. Done: `exploration/01_natural_key_check.py`, see ADRs 0001-0005
 - [x] Check whether `resource_show` returns `last_modified` or only `metadata_modified`. Use the API for incremental change checks and the CSV download for full reloads, and record the choice in a decision record. See [ADR 0006](adr/0006-ae-weekly-extraction-path.md)
 - [x] CKAN client with pagination, timeouts and retries
