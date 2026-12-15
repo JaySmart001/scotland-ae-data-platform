@@ -55,22 +55,28 @@ ingest-fixtures:
 		uv run python -m ae_pipeline.ingest --source population \
 	'
 
-# chmod a+w transform first: dbt writes dbt_packages/, target/, logs/
+# --user "$(id -u):$(id -g)": dbt writes dbt_packages/, target/, logs/
 # and .user.yml directly under transform/, which is bind-mounted from
-# the host - its real permissions at runtime are whatever the host
+# the host - its real ownership at runtime is whatever the host
 # checkout has, not whatever the Dockerfile's build-time chown set (the
 # same shadowing this project's venv-vs-bind-mount bug hit earlier: a
 # build-time fix to a path a later bind mount covers has no runtime
-# effect). On a host where the checkout isn't owned by the same uid the
-# container's non-root appuser (1000) runs as - true on every Linux CI
-# runner tested so far, never true on Mac Docker Desktop, which maps
-# bind-mount permissions differently - appuser has no write bit on
-# transform/ at all, and dbt deps/build fails to create anything with
-# no obvious error. Cheap and idempotent: telling an already-writable
-# directory to stay writable is a no-op.
+# effect). Without this, the container runs as the image's own
+# appuser (uid 1000), which on a host where the checkout isn't already
+# owned by that uid - true on every Linux CI runner tested so far,
+# never true on Mac Docker Desktop, which maps bind-mount writes
+# through regardless of nominal UID - has no write bit on transform/ at
+# all, and dbt deps/build fails to create anything with no obvious
+# error. A chmod beforehand was tried and confirmed not to work: once a
+# container as a different UID has created files, chmod needs to be
+# either that file's owner or root, and the host's own CI user is
+# neither - retroactively fixing permissions across a UID boundary
+# doesn't work; the container must never cross that boundary in the
+# first place. Running as the host's own UID/GID means every file the
+# container creates is already owned correctly from the start, every
+# time, on any host.
 dbt-build:
-	chmod -R a+w transform
-	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt build"
+	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt bash -c "cd transform && dbt deps && dbt build"
 
 test:
 	uv run pytest
@@ -90,22 +96,13 @@ lint:
 # cd, not a path argument: sqlfluff refuses to set the templater from a
 # subdirectory's .sqlfluff when invoked from a parent directory (ADR
 # 0010) - transform/.sqlfluff only takes effect if transform/ is itself
-# the working directory.
-# chmod a+w first, same reason as dbt-build: this runs on the host, not
-# in a container, but if dbt-build ran earlier in the same sequence
-# (true in CI, and in `make run`-adjacent workflows), it already created
-# transform/logs/, transform/target/ and transform/dbt_packages/ from
-# inside the container as appuser (uid 1000), with default file modes
-# that don't include a write bit for "other" - so the host's own user
-# (a different uid in CI, the real logged-in user locally) can't
-# overwrite dbt.log on this run even though it owns the parent
-# directory. Confirmed directly: this is exactly the failure after
-# dbt-build's own fix above - fixing one direction of the bind-mount
-# ownership mismatch doesn't fix the other direction for free.
+# the working directory. Needs no special permission handling of its
+# own: dbt-build now runs the container as the host's own UID/GID (see
+# its comment above), so anything it created under transform/ is
+# already owned by whoever runs this, on any host, every time.
 lint-sql:
-	chmod -R a+w transform
 	cd transform && uv run dbt deps && uv run sqlfluff lint models tests macros
 
+# --user, same reason as dbt-build.
 docs:
-	chmod -R a+w transform
-	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt docs generate"
+	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt bash -c "cd transform && dbt deps && dbt docs generate"
