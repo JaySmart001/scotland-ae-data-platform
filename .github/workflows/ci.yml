@@ -96,25 +96,20 @@ jobs:
       #   protected against. Confirmed this alone did not fully fix it -
       #   kept anyway since it removes one variable and costs nothing.
       - run: docker pull postgres:16
-      # Temporary diagnostic: a plain `docker run postgres:16` already
-      # confirmed the image, the daemon and this runner's memory (15Gi,
-      # 12Gi free) are all fine - the container ran cleanly and logged a
-      # normal startup, so the failure is specific to testcontainers'
-      # own container lifecycle, not Postgres or Docker in general. The
-      # previous version of this diagnostic tried to inspect the
-      # container from the except block, but found nothing: by the time
-      # the exception is caught, the container is already gone entirely
-      # (not just stopped - a `containers.list(all=True, ...)` filter by
-      # ancestor image found zero matches), so something removes it
-      # before our own code gets a chance to look. `docker events`,
-      # running the whole time in the background, survives that removal
-      # - it's a live log of every container lifecycle event, by actor,
-      # not a snapshot of current state. Remove once the real cause is
-      # found and fixed.
-      - name: Reproduce the testcontainers failure with docker events captured
+      # Temporary diagnostic, round 3. docker events (captured in round 2)
+      # showed the real shape of this: the postgres container's own main
+      # process dies (exit code 1) under a second after starting - this
+      # was never a readiness-timing or resource problem, the container
+      # genuinely crashes on startup. It isn't removed until ~120s later
+      # (testcontainers' own cleanup on the outer timeout), so there's a
+      # two-minute window where `docker logs` on it would show the real
+      # crash reason - round 2's except-block approach ran AFTER that
+      # removal and found nothing. This polls for the container the
+      # moment it's created and grabs its logs immediately, concurrently
+      # with the reproduction still running in the background. Remove
+      # once the real cause is found and fixed.
+      - name: Reproduce the testcontainers failure, capturing logs before removal
         run: |
-          docker events --format '{{json .}}' > /tmp/docker_events.log 2>&1 &
-          events_pid=$!
           uv run python -c "
           from testcontainers.community.postgres import PostgresContainer
 
@@ -123,11 +118,30 @@ jobs:
                   print('STARTED OK:', pg.get_connection_url())
           except Exception as exc:
               print('FAILED:', repr(exc))
-          " || true
-          sleep 2
-          kill "$events_pid" || true
-          echo "--- docker events ---"
-          cat /tmp/docker_events.log
+          " &
+          test_pid=$!
+
+          cid=""
+          for i in $(seq 1 60); do
+            cid=$(docker ps -a --filter ancestor=postgres:16 --format '{{.ID}}' | head -1)
+            if [ -n "$cid" ]; then
+              break
+            fi
+            sleep 0.5
+          done
+
+          if [ -n "$cid" ]; then
+            echo "=== found container $cid after ${i} tries ==="
+            sleep 1
+            echo "--- docker inspect State ---"
+            docker inspect "$cid" --format '{{json .State}}' || true
+            echo "--- docker logs ---"
+            docker logs "$cid" 2>&1 || true
+          else
+            echo "=== never saw a postgres:16 container created ==="
+          fi
+
+          wait "$test_pid" || true
       - run: uv run pytest --cov=ae_pipeline --cov-report=term-missing
         env:
           TESTCONTAINERS_RYUK_DISABLED: "true"
