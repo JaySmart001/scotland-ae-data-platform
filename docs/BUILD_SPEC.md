@@ -162,7 +162,7 @@ Create these in a versioned SQL init script, so the setup is reproducible.
 - **Marts**: the star schema tables, plus analysis models:
   - `mart_board_weekly`: board totals per week, share within 4 hours computed from counts.
   - `mart_trends`: week-on-week change with LAG, rolling 4-week and 13-week figures with window frames, year-on-year using the documented rule, rank of boards per week with RANK(). Rolling shares are rolling counts divided by rolling counts, never an average of weekly percentages.
-  - `mart_rates`: attendances per 100,000 population, using the latest available population year, stored as `population_year`.
+  - `mart_rates`: attendances per 100,000 population, matched to each week's own calendar year; the latest available population year is a fallback for a year with no estimate yet, not the rule for every week. Stored as `population_year`, with `used_fallback_population_year` marking which rows used the fallback.
 - **Incremental models**: materialise `fct_ed_weekly` as incremental with the confirmed natural key as `unique_key` and the merge or delete+insert strategy, selecting only rows whose `_updated_at` is later than the latest already in the model, so every PHS revision is reprocessed whatever its age and unchanged rows are skipped. Carry `_updated_at` through staging into the fact. Keep reprocessing the last 8 weeks as a safety net. Explain this choice in a decision record.
 - **Board and site history**: version 1 builds `dim_site` and `dim_health_board` as Type 1 (current values only). Version 2 upgrades them to SCD Type 2: past board changes are rebuilt from the lookup's own 2014 and 2019 board code columns. Exploration check (g) confirmed PHS has already restated every `HBT` value in `ae_weekly` to its current (2019-era) code, back to 2015, so the fact table itself never needs a 2014-to-2019 code translation; the SCD Type 2 rebuild is for `dim_health_board`'s own history (so a report can show "what this board used to be called/coded"), not to make the fact join correctly. See [ADR 0005](adr/0005-site-and-board-lookup-sources.md). Snapshots then capture changes going forward.
 - **Macros**: at least one reusable macro, for example a safe percentage that avoids division by zero.
@@ -191,6 +191,7 @@ Set severity: `warn` for checks that shouldn't stop the pipeline, and `error` fo
 - Revisions to previous weeks: handled by the upsert and the incremental lookback window.
 - Health board code changes over time (2014 and 2019 board codes): version 1 maps every site to its current board. Version 2 rebuilds board history from the lookup's 2014 and 2019 code columns. Confirmed by exploration check (g): `ae_weekly` itself only ever contains current (2019-era) board codes, so this history comes entirely from the board lookup, not from reconciling two code eras inside the fact.
 - Sites opening, closing or changing type: the no-gaps test must allow for this. `G405H` (Queen Elizabeth University Hospital) replacing the Southern General Hospital on 2 May 2015 is a confirmed example, documented in [ADR 0003](adr/0003-duplicate-natural-key-quarantine.md) and [ADR 0005](adr/0005-site-and-board-lookup-sources.md).
+- **Known limitation: `raw` never deletes.** The upsert only inserts and updates; if PHS ever withdraws a row from a published source entirely (not a revision to its values, but the row no longer appearing at all), it stays in `raw` forever with no signal that it's gone. `ae_weekly` is a full-file reload on every run (the whole resource is re-downloaded and re-validated, not a delta), so the loader does see every currently-published key on every run; detecting a withdrawal is possible, just not built. Version 2: compare the current batch's keys against `raw`'s existing keys for that source and flag (not delete - `raw` should still never lose history) any key present before but absent from the latest full-file batch, for example a `_withdrawn_at` column or a dedicated audit row.
 
 **Code standards**: lint SQL with sqlfluff (jinja templater, which runs in CI without a database connection), document every model and column in YAML, and generate lineage with `dbt docs generate`.
 
@@ -376,10 +377,11 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 **Quality and analysis**
 - [x] Generic, package and singular tests
 - [x] Transformation reconciliation: attendances in raw equal attendances in the fact, per week
-- [ ] Year-on-year rule, decided before building it: same ISO week or 364 days earlier, with 53-week years handled, recorded in a decision record
-- [ ] Population rule: latest available year, stored as `population_year` in the mart and shown on the dashboard. `fct_board_population` carries `population_year` through (grain confirmed by exploration: natural key `(Year, HB, Sex)`, fact keeps `HB != 'S92000003' AND Sex = 'All'` only - see [ADR 0007](adr/0007-population-grain.md)); `mart_rates` and the dashboard are still outstanding
-- [ ] Analysis marts with LAG, rolling windows, year-on-year and rates per 100,000. Rolling shares are rolling counts divided by rolling counts, never an average of weekly percentages
+- [x] Year-on-year rule, decided before building it: 364 days earlier (not the same ISO week number), recorded in a decision record - see [ADR 0009](adr/0009-year-on-year-rule.md)
+- [ ] Population rule: each week matched to its own calendar year's population estimate, falling back to the latest available year only when that exact year has no estimate yet (currently 2026); stored as `population_year` in the mart and shown on the dashboard. `fct_board_population` carries `population_year` through (grain confirmed by exploration: natural key `(Year, HB, Sex)`, fact keeps `HB != 'S92000003' AND Sex = 'All'` only - see [ADR 0007](adr/0007-population-grain.md)); `mart_rates` now computes attendances per 100,000 this way - only the dashboard itself is still outstanding
+- [x] Analysis marts with LAG, rolling windows, year-on-year and rates per 100,000. Rolling shares are rolling counts divided by rolling counts, never an average of weekly percentages - `mart_trends` and `mart_rates`, proven with a hand-checked example (ADR 0009, `assert_rolling_share_equals_rolling_counts_divided`)
 - [x] Incremental fact model driven by `_updated_at`, with an 8-week lookback as a safety net
+- [x] `mart_pipeline_health` built from `audit.pipeline_runs` (latest run per source), so `reporter` sees pipeline health without ever being granted access to `audit` directly
 
 **Automation**
 - [ ] GitHub Actions CI: ruff, mypy, sqlfluff with the jinja templater, unit tests, Postgres service, ingest fixtures, dbt build (no freshness check in CI)
@@ -407,6 +409,7 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 - [ ] dbt docs published to GitHub Pages
 - [ ] Tableau Public version of one dashboard page
 - [ ] Optional: deploy to a cloud free tier with Terraform
+- [ ] Detect source deletions: `ae_weekly` is a full-file reload, so compare each batch's keys against `raw`'s existing keys and flag any key present before but now absent, rather than leaving a withdrawn row looking identical to one that's merely unchanged
 
 If time runs short, cut in this order: dashboard polish, then Dagster (keep `make run`), then CI. Never cut the tests, the data model or the README.
 

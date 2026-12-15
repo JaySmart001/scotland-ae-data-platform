@@ -18,6 +18,29 @@ models:
                 values: ["All", "Unplanned", "New planned"]
               config:
                 severity: error
+      # not_null on every measure column: the arithmetic singular
+      # tests (assert_within_4h_plus_over_4h_equals_attendances,
+      # assert_wait_bands_are_ordered, assert_ae_weekly_components_equal_all)
+      # compare these with = and !=, and in SQL a comparison against
+      # null is null, not true - a null measure would silently pass
+      # those tests rather than fail them. These not_null tests are
+      # what actually catches that case, with a precise error pointing
+      # at the column, rather than a vaguer arithmetic mismatch.
+      - name: number_of_attendances
+        data_tests:
+          - not_null
+      - name: number_within_4_hours
+        data_tests:
+          - not_null
+      - name: number_over_4_hours
+        data_tests:
+          - not_null
+      - name: number_over_8_hours
+        data_tests:
+          - not_null
+      - name: number_over_12_hours
+        data_tests:
+          - not_null
       - name: _updated_at
         data_tests:
           - not_null
@@ -55,6 +78,13 @@ models:
                 values: ["All", "Male", "Female"]
               config:
                 severity: error
+      # assert_boards_sum_to_scotland_population sums and compares
+      # all_ages - a null value would otherwise sum to null and
+      # silently defeat that comparison. See the same note on
+      # stg_ae_weekly's measure columns above.
+      - name: all_ages
+        data_tests:
+          - not_null
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
