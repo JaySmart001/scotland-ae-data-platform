@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# A second push to the same branch/PR cancels whatever CI run is still
+# going for the one before it - no point finishing a check against code
+# that's already been superseded.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The warehouse Postgres, exposed on the host port (not the internal
+  # docker-compose network) because the host-venv steps (ruff/mypy/
+  # pytest/sqlfluff dbt templater/ingest-fixtures) all connect this way,
+  # exactly like local development does.
+  POSTGRES_DB: scotland_ae
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+  POSTGRES_HOST: localhost
+  POSTGRES_PORT: "5433"
+  LOADER_PASSWORD: ${{ secrets.CI_LOADER_PASSWORD }}
+  TRANSFORMER_PASSWORD: ${{ secrets.CI_TRANSFORMER_PASSWORD }}
+  REPORTER_PASSWORD: ${{ secrets.CI_REPORTER_PASSWORD }}
+  # Dagster/Metabase's own metadata-database services are never started
+  # by this workflow (`docker compose up -d postgres` only starts the
+  # named service), but docker-compose.yml still reads these env vars
+  # while parsing the file as a whole - unset, compose only warns, but
+  # setting them keeps that warning out of every CI run's log. Not
+  # secrets: these passwords would only ever protect a container that
+  # never runs here.
+  DAGSTER_POSTGRES_DB: dagster
+  DAGSTER_POSTGRES_USER: dagster
+  DAGSTER_POSTGRES_PASSWORD: unused-container-never-starts-in-ci
+  METABASE_POSTGRES_DB: metabase
+  METABASE_POSTGRES_USER: metabase
+  METABASE_POSTGRES_PASSWORD: unused-container-never-starts-in-ci
+  CKAN_BASE_URL: https://www.opendata.nhs.scot
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 1. Install dependencies with a cached environment.
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+
+      # 2. ruff, mypy, and sqlfluff on non-dbt SQL only (make lint) -
+      # transform/'s own SQL needs step 5 to have run first, so that
+      # check is step 6, not here. See ADR 0010.
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy .
+      - run: uv run sqlfluff lint infra/postgres/init ingestion/migrations
+
+      # 3. pytest. test_load_integration.py uses testcontainers, which
+      # starts its own throwaway Postgres via the Docker daemon the
+      # runner already provides - entirely separate from the
+      # docker-compose Postgres step 4 starts below, so ordering between
+      # them doesn't matter.
+      - run: uv run pytest --cov=ae_pipeline --cov-report=term-missing
+
+      # 4. Start the warehouse Postgres (schemas, roles and grants come
+      # from infra/postgres/init/ via docker-entrypoint-initdb.d, same
+      # as `make up` locally).
+      - run: docker compose up -d postgres
+      - name: Wait for Postgres to be healthy
+        run: |
+          until [ "$(docker compose ps postgres --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Health"])' 2>/dev/null)" = "healthy" ]; do
+            sleep 1
+          done
+
+      # 5. Ingest the fixture data (the real CLI, against a local
+      # fixture HTTP server standing in for CKAN - see
+      # ingestion/tests/fixture_server.py and `make ingest-fixtures`),
+      # then dbt deps and dbt build - through the actual dbt container
+      # (make dbt-build), the same path `make run` uses, not just a host
+      # venv. dbt build never runs source freshness checks on its own
+      # (that's the separate `dbt source freshness` command), so leaving
+      # freshness out of CI needs no special exclusion here.
+      - run: make migrate
+      - run: make ingest-fixtures
+      - run: make dbt-build
+
+      # 6. sqlfluff with the dbt templater, now that Postgres is up and
+      # dbt deps has run (ADR 0010) - make lint-sql assumes both. Runs
+      # on the host venv, not the container (see ADR 0010 and the
+      # comment on lint-sql in the Makefile).
+      - run: make lint-sql
+
+      # 7. Publish the generated dbt docs. Always as a build artifact;
+      # additionally to GitHub Pages on main, once Pages is switched on
+      # for this repository (Settings -> Pages -> Source: GitHub
+      # Actions) - a one-time manual step this workflow can't make for
+      # itself.
+      - run: make docs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: transform/target
+
+  publish-docs:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dbt-docs
+          path: dbt-docs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dbt-docs
+      - id: deployment
+        uses: actions/deploy-pages@v4

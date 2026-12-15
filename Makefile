@@ -1,4 +1,4 @@
-.PHONY: up down reset migrate ingest ingest-all run dbt-build test lint docs
+.PHONY: up down reset migrate ingest ingest-all ingest-fixtures run dbt-build test lint lint-sql docs
 
 up:
 	docker compose up -d
@@ -30,6 +30,31 @@ ingest-all:
 # to build dbt against incomplete raw data.
 run: migrate ingest-all dbt-build
 
+# CI's self-contained ingestion step: runs the real ingest CLI (not
+# pytest's mocked unit tests) against a local fixture HTTP server, not
+# the live CKAN API - proves the actual CLI entry point and retry/session
+# stack work, offline and without depending on opendata.nhs.scot being
+# reachable (or unchanged) when CI runs. Host venv, not docker compose
+# run: the fixture server runs on the host, and reaching it from inside
+# the ingestion container would need extra Docker networking for no real
+# benefit, since this step's point is a self-contained sanity check, not
+# container parity with production (make run already covers that).
+# bash -c with a trap, not separate recipe lines: starting the server,
+# running the ingests, and killing the server all need to happen in one
+# shell so the trap can stop the background server whether the ingests
+# succeed or fail.
+ingest-fixtures:
+	bash -c '\
+		export CKAN_BASE_URL=http://localhost:8089; \
+		python -m ingestion.tests.fixture_server 8089 & \
+		trap "kill $$!" EXIT; \
+		sleep 1; \
+		python -m ae_pipeline.ingest --source ae_weekly && \
+		python -m ae_pipeline.ingest --source ae_sites && \
+		python -m ae_pipeline.ingest --source health_board && \
+		python -m ae_pipeline.ingest --source population \
+	'
+
 dbt-build:
 	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt build"
 
@@ -40,6 +65,20 @@ lint:
 	ruff check .
 	ruff format --check .
 	mypy .
+	sqlfluff lint infra/postgres/init ingestion/migrations
+
+# dbt SQL needs the dbt templater, not the plain jinja one lint/pre-commit
+# use above: it has to actually compile the project to resolve dbt_utils,
+# dbt.dateadd and this project's own macros (see ADR 0010) - which means
+# a live database connection, so this is separate from `make lint` and
+# never runs in pre-commit. Requires `make up` (or an equivalent running
+# Postgres) and TRANSFORMER_PASSWORD set, same as `make dbt-build`.
+# cd, not a path argument: sqlfluff refuses to set the templater from a
+# subdirectory's .sqlfluff when invoked from a parent directory (ADR
+# 0010) - transform/.sqlfluff only takes effect if transform/ is itself
+# the working directory.
+lint-sql:
+	cd transform && dbt deps && sqlfluff lint models tests macros
 
 docs:
 	docker compose run --rm dbt bash -c "cd transform && dbt deps && dbt docs generate"
