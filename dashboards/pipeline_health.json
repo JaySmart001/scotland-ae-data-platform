@@ -1,0 +1,16 @@
+{
+  "name": "Pipeline health",
+  "description": "Latest ingestion run per source, from mart_pipeline_health - built from audit.pipeline_runs so this mart is the only thing reporter can see of the audit schema.",
+  "cards": [
+    {
+      "type": "question",
+      "name": "Pipeline health",
+      "sql": "select\n    source,\n    status,\n    last_successful_run_at,\n    days_since_last_success\nfrom marts.mart_pipeline_health\norder by source",
+      "display": "table",
+      "row": 0,
+      "col": 0,
+      "size_x": 18,
+      "size_y": 6
+    }
+  ]
+}

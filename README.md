@@ -13,6 +13,7 @@ An end-to-end ELT platform for Public Health Scotland's weekly Emergency Departm
 | Tests | 66 (generic, package, singular and a dbt unit test) |
 | Ingestion test coverage | 100% of the Python package, against a real Postgres (`testcontainers`) |
 | CI | ruff, mypy, sqlfluff, pytest, a full dbt build, all on every push |
+| Dashboards | 3 (Scotland overview, board comparison, pipeline health), built from `dashboards/*.json` with `make dashboards` |
 
 Every non-obvious design decision is recorded in [docs/adr/](docs/adr/), so I'm not relying on memory to explain why things are the way they are.
 
@@ -38,13 +39,13 @@ flowchart LR
     Landing -->|validate, quarantine| Raw[("raw schema\nidempotent upsert, row hash,\n_batch_id, audit trail")]
     Raw -->|dbt staging| Staging[("staging schema\nclean, typed, one view per source")]
     Staging -->|dbt marts| Marts[("marts schema\nstar schema: dims, facts, trends, rates")]
-    Marts --> Dashboard["Metabase\n(planned)"]
+    Marts --> Dashboard["Metabase\nScotland overview, board comparison, pipeline health"]
     Orchestrator["Dagster\n(planned)"] -.->|schedules, retries| CKAN
     Orchestrator -.-> Raw
     Orchestrator -.-> Marts
 ```
 
-Every arrow from PHS to `marts` exists and is tested today. Dagster and Metabase, shown dashed, are the two pieces still to build - see [Limitations and next steps](#limitations-and-next-steps).
+Every arrow from PHS to `marts` exists and is tested today, and now so does the arrow into Metabase. Dagster, shown dashed, is the one piece still to build - see [Limitations and next steps](#limitations-and-next-steps).
 
 ## Quick start
 
@@ -65,6 +66,7 @@ make run                    # migrate -> ingest every source from the live API -
 | `make lint-sql` | sqlfluff on the dbt SQL, with the dbt templater (needs `make up` first) |
 | `make dbt-build` | just the dbt layer, against whatever is already in `raw` |
 | `make docs` | generates dbt docs locally into `transform/target` |
+| `make dashboards` | builds every Metabase dashboard from `dashboards/*.json` through the API - no clicking required (needs `METABASE_ADMIN_EMAIL`/`METABASE_ADMIN_PASSWORD` set in `.env`) |
 | `make reset` | tears everything down, including the database volume |
 
 ## Data model
@@ -177,10 +179,21 @@ Every ADR covers context, the decision, alternatives considered and consequences
 
 ## Dashboard and orchestration
 
-Metabase (dashboard) and Dagster (scheduling) are the two pieces of the original design I haven't built yet - see [Limitations and next steps](#limitations-and-next-steps). Once Metabase is connected, read-only via the `reporter` role, and the four planned pages exist (Scotland overview, board comparison, site drill-down, pipeline health), screenshots go here.
+Metabase connects to the warehouse with the `reporter` role only, so it can read `marts` and nothing else - confirmed directly against a live container, not just by reading the grant scripts. Every dashboard, question and the warehouse connection itself are built by `make dashboards` through the Metabase API, from the definitions in `dashboards/`, so a fresh clone gets the same three pages with no clicking.
 
-<!-- TODO: screenshots of the four Metabase pages, once built -->
-<!-- TODO: Dagster asset graph and schedule, once built -->
+Site drill-down (filter by board and site, with year-on-year comparison) is the one dashboard page from the original design not built yet - see [Limitations and next steps](#limitations-and-next-steps). Dagster (scheduling) isn't built either; `make run` by hand is still how this pipeline runs today.
+
+**Scotland overview** - weekly attendances, share seen within 4 hours, waits over 8 and 12 hours, and the rolling 4- and 13-week share, all summed across every board rather than averaged across them.
+
+![Scotland overview dashboard](docs/images/scotland_overview.png)
+
+**Board comparison** - every board's share within 4 hours on the latest available week, and attendances per 100,000 population, including which boards are using a fallback population year because 2026's isn't published yet.
+
+![Board comparison dashboard](docs/images/board_comparison.png)
+
+**Pipeline health** - the same `mart_pipeline_health` data the README's architecture diagram describes, read by `reporter` without ever being granted access to `audit` directly.
+
+![Pipeline health dashboard](docs/images/pipeline_health.png)
 
 ## Governance
 
@@ -196,14 +209,14 @@ This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft
 | `psycopg` + `ON CONFLICT ... DO UPDATE` | `MERGE` |
 | dbt-postgres | dbt-sqlserver or dbt-fabric (same dbt project, different adapter) |
 | Dagster (planned) | Azure Data Factory or a Fabric pipeline |
-| Metabase (planned) | Power BI |
+| Metabase | Power BI |
 | GitHub Actions | Azure DevOps Pipelines |
 
 ## Limitations and next steps
 
 `raw` never deletes. The upsert only inserts and updates, so if PHS ever withdrew a row entirely, rather than revising it, nothing would currently flag it. Since `ae_weekly` is a full-file reload every run, detecting this is possible by comparing each batch's keys against what's already in `raw` and flagging anything missing. Not built yet.
 
-Dagster and Metabase aren't built yet either. Scheduling currently means running `make run` by hand, and the dashboard described in the original design doesn't exist. Both are next.
+Dagster isn't built yet. Scheduling currently means running `make run` by hand. Metabase's site drill-down page (filter by board and site, with year-on-year comparison) is also still outstanding; the other three pages are built.
 
 Beyond that: SCD Type 2 for `dim_site` and `dim_health_board`, rebuilt from the lookup's own 2014/2019 code history, model contracts on every mart, more dbt unit tests for the rolling-window logic in `mart_trends`, and a documented `EXPLAIN ANALYZE` tuning example.
 

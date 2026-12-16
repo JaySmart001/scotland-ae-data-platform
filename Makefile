@@ -1,4 +1,4 @@
-.PHONY: up down reset migrate ingest ingest-all ingest-fixtures run dbt-build test lint lint-sql docs
+.PHONY: up down reset migrate ingest ingest-all ingest-fixtures run dbt-build test lint lint-sql docs dashboards
 
 up:
 	docker compose up -d
@@ -106,3 +106,11 @@ lint-sql:
 # --user, same reason as dbt-build.
 docs:
 	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt bash -c "cd transform && dbt deps && dbt docs generate"
+
+# Brings up Metabase (and the warehouse, if not already running) before
+# running the setup script against the host, the same split as
+# ingest-fixtures: the script itself needs no container of its own, it
+# just talks to Metabase's published port over HTTP.
+dashboards:
+	docker compose up -d postgres metabase
+	uv run python dashboards/setup.py

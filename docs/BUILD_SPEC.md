@@ -389,11 +389,11 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 **Automation**
 - [ ] GitHub Actions CI: ruff, mypy, sqlfluff (jinja templater for non-dbt SQL, dbt templater for transform/ after dbt deps - see ADR 0010), unit tests, Postgres service, ingest fixtures, dbt build (no freshness check in CI)
 - [ ] Dagster assets and weekly schedule
-- [ ] Metabase pages for the Scotland overview and board comparison, with definitions exported through the API
+- [x] Metabase pages for the Scotland overview, board comparison and pipeline health, with definitions exported through the API (`dashboards/`, built with `make dashboards`). Site drill-down (page 3 in the Serving layer section below) isn't built yet
 
 **Documentation**
-- [x] README with all ten parts and two Mermaid diagrams (architecture, data model). Dashboard screenshots left as a marked placeholder - there's no dashboard yet to screenshot (see Automation)
-- [ ] Open Government Licence attribution in the README and on the dashboard: done in the README; the dashboard itself doesn't exist yet
+- [x] README with all ten parts and two Mermaid diagrams (architecture, data model). Dashboard screenshots added once Metabase was built
+- [x] Open Government Licence attribution in the README and on the dashboard
 - [x] Governance section and production translation to the Microsoft stack
 - [x] At least four decision records - 10 ADRs
 - [ ] Data dictionary for the marts (a standalone, plain-English `docs/data_dictionary.md` - the README's data model section and the published dbt docs cover this partially, but not as its own dedicated document yet)

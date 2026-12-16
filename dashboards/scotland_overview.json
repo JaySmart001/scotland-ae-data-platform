@@ -1,0 +1,54 @@
+{
+  "name": "Scotland overview",
+  "description": "Weekly A&E attendances and waits for the whole of Scotland, from mart_trends.",
+  "cards": [
+    {
+      "type": "text",
+      "row": 0,
+      "col": 0,
+      "size_x": 18,
+      "size_y": 6,
+      "text": "PHS's own caveat: these weekly statistics should not be used to monitor performance against the 4-hour A&E access standard, because they cover most but not all A&E activity. This dashboard reports \"share seen within 4 hours\", never \"meeting the 4-hour target\".\n\nThe planned/unplanned attendance breakdown only exists from November 2020 onward; before that, PHS published only a combined total.\n\nContains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), sourced from Public Health Scotland."
+    },
+    {
+      "type": "question",
+      "name": "Scotland weekly attendances",
+      "sql": "select\n    week_ending,\n    sum(attendances) as attendances\nfrom marts.mart_trends\ngroup by week_ending\norder by week_ending",
+      "display": "line",
+      "row": 6,
+      "col": 0,
+      "size_x": 9,
+      "size_y": 6
+    },
+    {
+      "type": "question",
+      "name": "Scotland share seen within 4 hours",
+      "sql": "select\n    week_ending,\n    round(sum(within_4_hours) * 100.0 / nullif(sum(attendances), 0), 1) as share_within_4_hours\nfrom marts.mart_trends\ngroup by week_ending\norder by week_ending",
+      "display": "line",
+      "row": 6,
+      "col": 9,
+      "size_x": 9,
+      "size_y": 6
+    },
+    {
+      "type": "question",
+      "name": "Scotland waits over 8 and 12 hours",
+      "sql": "select\n    week_ending,\n    sum(over_8_hours) as over_8_hours,\n    sum(over_12_hours) as over_12_hours\nfrom marts.mart_trends\ngroup by week_ending\norder by week_ending",
+      "display": "line",
+      "row": 12,
+      "col": 0,
+      "size_x": 9,
+      "size_y": 6
+    },
+    {
+      "type": "question",
+      "name": "Scotland rolling share within 4 hours",
+      "sql": "select\n    week_ending,\n    round(sum(rolling_4w_within_4_hours) * 100.0 / nullif(sum(rolling_4w_attendances), 0), 1) as rolling_4w_share_within_4_hours,\n    round(sum(rolling_13w_within_4_hours) * 100.0 / nullif(sum(rolling_13w_attendances), 0), 1) as rolling_13w_share_within_4_hours\nfrom marts.mart_trends\ngroup by week_ending\norder by week_ending",
+      "display": "line",
+      "row": 12,
+      "col": 9,
+      "size_x": 9,
+      "size_y": 6
+    }
+  ]
+}
