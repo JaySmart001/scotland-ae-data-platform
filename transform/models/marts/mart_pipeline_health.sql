@@ -16,6 +16,14 @@
 -- status precisely so a failing source reads as "failing, last success
 -- 9 days ago" on the dashboard, not just "failing" with no sense of how
 -- long that's been true.
+--
+-- is_stuck_running exists for the same reason ADR 0012 rejected treating
+-- 'running' as "not failed" for the watermark: a run killed outright
+-- (SIGKILL, container stopped, host loses power) never reaches
+-- fail_run, so its row stays 'running' forever with no error_message to
+-- show. Two hours is several times the slowest observed real run and
+-- short enough that a genuinely stuck run gets flagged well before the
+-- next week's schedule would otherwise paper over it with a fresh row.
 with ranked_runs as (
     select
         source,
@@ -78,6 +86,8 @@ select
     -- real "days since" would otherwise be indistinguishable from "it
     -- succeeded today".
     floor(extract(epoch from (now() - last_success.last_successful_run_at)) / 86400)
-        as days_since_last_success
+        as days_since_last_success,
+    latest_run.status = 'running' and now() - latest_run.started_at > interval '2 hours'
+        as is_stuck_running
 from latest_run
 left join last_success on latest_run.source = last_success.source

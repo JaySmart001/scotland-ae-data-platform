@@ -199,12 +199,19 @@ models:
       last_successful_run_at and days_since_last_success, so a failing
       source reads as "failing, last success N days ago" rather than
       just "failing" with no sense of how long that's been true.
+      is_stuck_running flags a run still 'running' more than 2 hours
+      after it started - the one failure mode with no error_message,
+      because the process was killed outright rather than raising an
+      exception fail_run could catch.
     columns:
       - name: source
         data_tests:
           - not_null
           - unique
       - name: status
+        data_tests:
+          - not_null
+      - name: is_stuck_running
         data_tests:
           - not_null
 

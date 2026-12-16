@@ -70,16 +70,7 @@ def ingest_source(
     last_known = audit.latest_watermark(settings, source.name)
     if last_known is not None and source_last_modified <= last_known:
         run_id = audit.start_run(settings, source.name, batch_id)
-        audit.finish_run(
-            settings,
-            run_id,
-            status="skipped",
-            rows_extracted=0,
-            rows_loaded=0,
-            rows_rejected=0,
-            rows_revised=0,
-            source_last_modified=source_last_modified,
-        )
+        audit.finish_skipped_run(settings, run_id, source_last_modified)
         print(f"{source.name}: unchanged since last run (last_modified={source_last_modified}), skipped.")
         return
 
@@ -110,20 +101,24 @@ def ingest_source(
                     f"= {rows_loaded + load_result.rejected}"
                 )
 
+            # Staged on the same connection as the load, not committed
+            # yet: one commit below covers both, so a crash between
+            # them can never leave the data loaded with no record of
+            # it, or a record of success with no data behind it.
+            audit.mark_succeeded(
+                conn,
+                run_id,
+                rows_extracted=result.extracted_count,
+                rows_loaded=rows_loaded,
+                rows_rejected=load_result.rejected,
+                rows_revised=load_result.updated,
+                rows_inserted=load_result.inserted,
+                rows_unchanged=load_result.unchanged,
+                source_last_modified=source_last_modified,
+            )
+
             conn.commit()
 
-        audit.finish_run(
-            settings,
-            run_id,
-            status="succeeded",
-            rows_extracted=result.extracted_count,
-            rows_loaded=rows_loaded,
-            rows_rejected=load_result.rejected,
-            rows_revised=load_result.updated,
-            rows_inserted=load_result.inserted,
-            rows_unchanged=load_result.unchanged,
-            source_last_modified=source_last_modified,
-        )
         print(
             f"{source.name}: inserted={load_result.inserted} updated={load_result.updated} "
             f"unchanged={load_result.unchanged} rejected={load_result.rejected}"

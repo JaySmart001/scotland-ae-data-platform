@@ -443,6 +443,42 @@ def test_a_failed_run_with_a_newer_last_modified_does_not_advance_the_watermark(
 
 
 @responses.activate
+def test_a_run_stuck_in_running_does_not_advance_the_watermark(clean_db: Settings, tmp_path: Path) -> None:
+    # Simulates a process killed outright (SIGKILL, the container
+    # stopped, the host losing power) - no exception is ever raised
+    # inside this package, so fail_run never runs either. audit.start_run
+    # on its own is exactly that: a row that reaches 'running' and goes
+    # no further, the same state a real crash would leave behind.
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={
+            "success": True,
+            "result": {"url": CSV_DOWNLOAD_URL, "last_modified": "2026-12-09T10:00:00.000000"},
+        },
+    )
+    responses.add(responses.GET, CSV_DOWNLOAD_URL, body=(FIXTURES_DIR / "ae_weekly_sample.csv").read_text())
+
+    audit.start_run(clean_db, "ae_weekly", "batch-stuck-running")
+
+    ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)
+
+    with loader_connection(clean_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT status FROM audit.pipeline_runs WHERE source = 'ae_weekly' ORDER BY id")
+        statuses = [r[0] for r in cur.fetchall()]
+        # The stuck 'running' row is left exactly as it was - this
+        # package never revisits a run it didn't start - and the next
+        # run still loaded for real, rather than treating the stuck
+        # row's (absent) watermark as already-processed and skipping.
+        assert statuses == ["running", "succeeded"]
+
+        cur.execute("SELECT count(*) FROM raw.ae_weekly")
+        row = cur.fetchone()
+        assert row is not None
+        assert row[0] == 4
+
+
+@responses.activate
 def test_a_failed_run_followed_by_an_unchanged_source_still_loads(clean_db: Settings, tmp_path: Path) -> None:
     # The skip check reads the watermark from audit.pipeline_runs (see
     # audit.latest_watermark), filtered to succeeded/skipped only - a

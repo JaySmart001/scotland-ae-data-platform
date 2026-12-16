@@ -5,8 +5,10 @@
 -- newer last_modified but identical data would never advance it - every
 -- future run would see "newer than what we have" and reload forever,
 -- never skipping again. source_last_modified is the fix: the watermark
--- lives in audit, set on every non-failed run regardless of whether any
--- row actually changed.
+-- lives in audit, read back only from runs with status 'succeeded' or
+-- 'skipped' - an explicit allow-list, not "anything that isn't
+-- failed", since a run killed outright never reaches the failure
+-- handler and is left at status 'running' forever (see ADR 0012).
 ALTER TABLE audit.pipeline_runs ADD COLUMN source_last_modified timestamptz;
 
 -- rows_loaded was always inserted + updated + unchanged summed together,
