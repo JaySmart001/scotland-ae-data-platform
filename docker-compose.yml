@@ -101,6 +101,13 @@ services:
       MB_DB_USER: ${METABASE_POSTGRES_USER}
       MB_DB_PASS: ${METABASE_POSTGRES_PASSWORD}
       MB_DB_HOST: metabase-db
+      # This project reports on NHS data; sending anything about how
+      # it's used to Metabase's own vendor, even anonymised, isn't a
+      # risk worth taking for what update/usage pings are worth. Both
+      # off by default would be reasonable too - set explicitly so the
+      # choice is visible here rather than left to Metabase's default.
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_CHECK_FOR_UPDATES: "false"
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:3000/api/health || exit 1"]
       interval: 10s

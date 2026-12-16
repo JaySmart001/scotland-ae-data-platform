@@ -199,6 +199,8 @@ Site drill-down (filter by board and site, with year-on-year comparison) is the 
 
 The PHS data used here is aggregated, open data under the Open Government Licence, with no patient identifiers, so there's no personal data in this project to protect. If this were patient-level NHS data instead, the project would need a Data Protection Impact Assessment before any processing and a documented lawful basis under UK GDPR, the Caldicott principles (use the minimum data necessary, access on a need-to-know basis, with a named Caldicott Guardian accountable for it), pseudonymisation of identifiers such as the CHI number with the mapping key held separately from the data itself, small-number suppression in every output to prevent re-identification from low counts, role-based access and row-level security on top of the schema-level roles already here, encryption at rest and in transit, audit logging of who accessed what rather than just what the pipeline did, and documented retention and deletion rules, including how a deletion request would actually be carried out across raw, staging and marts.
 
+Metabase's own anonymous usage tracking and update checks are both switched off (`MB_ANON_TRACKING_ENABLED`, `MB_CHECK_FOR_UPDATES` in `docker-compose.yml`). Neither would send PHS data itself, but a project reporting on health data shouldn't phone home anything at all by default if turning it off costs nothing.
+
 ## Production translation
 
 This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft stack. Nothing here is Postgres-specific by accident: dbt's cross-database macros (`dbt.dateadd`, `dbt.datediff`) are used deliberately instead of Postgres-only syntax.
