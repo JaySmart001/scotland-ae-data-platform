@@ -5,7 +5,7 @@
     {
       "type": "question",
       "name": "Pipeline health",
-      "sql": "select\n    source,\n    status,\n    last_successful_run_at,\n    days_since_last_success\nfrom marts.mart_pipeline_health\norder by source",
+      "sql": "select\n    source as \"Source\",\n    status as \"Status\",\n    to_char(last_successful_run_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"') as \"Last successful run\",\n    days_since_last_success as \"Days since last success\"\nfrom marts.mart_pipeline_health\norder by source",
       "display": "table",
       "row": 0,
       "col": 0,
