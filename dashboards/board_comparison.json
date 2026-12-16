@@ -1,0 +1,58 @@
+{
+  "name": "Board comparison",
+  "description": "How health boards compare on recent figures, from mart_trends and mart_rates.",
+  "cards": [
+    {
+      "type": "text",
+      "row": 0,
+      "col": 0,
+      "size_x": 18,
+      "size_y": 6,
+      "text": "PHS's own caveat: these weekly statistics should not be used to monitor performance against the 4-hour A&E access standard, because they cover most but not all A&E activity. Figures show the share of patients seen within 4 hours.\n\nThe planned/unplanned attendance breakdown only exists from November 2020 onward; before that, PHS published only a combined total.\n\nContains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), sourced from Public Health Scotland."
+    },
+    {
+      "type": "question",
+      "name": "Boards ranked by share within 4 hours, 13-week rolling",
+      "sql": "with latest as (\n    select max(week_ending) as week_ending from marts.mart_trends\n)\nselect\n    t.board_name as \"Health board\",\n    t.rolling_13w_share_within_4_hours as \"Share within 4 hours (%)\"\nfrom marts.mart_trends as t\ncross join latest\nwhere t.week_ending = latest.week_ending\norder by t.rolling_13w_share_within_4_hours desc",
+      "display": "bar",
+      "visualization_settings": {
+        "graph.dimensions": ["Health board"],
+        "graph.metrics": ["Share within 4 hours (%)"],
+        "graph.y_axis.min": 0,
+        "graph.y_axis.max": 100,
+        "graph.y_axis.auto_range": false,
+        "graph.show_values": true
+      },
+      "row": 6,
+      "col": 0,
+      "size_x": 18,
+      "size_y": 9
+    },
+    {
+      "type": "text",
+      "row": 15,
+      "col": 0,
+      "size_x": 18,
+      "size_y": 1,
+      "text": "Ranked on the 13-week rolling share, not a single week, since a single week is noisy for a small board - 13 weeks to {{latest_week}}."
+    },
+    {
+      "type": "question",
+      "name": "Attendances per 100,000 by board",
+      "sql": "with latest as (\n    select max(week_ending) as week_ending from marts.mart_rates\n)\nselect\n    r.board_name as \"Health board\",\n    r.attendances_per_100k as \"Attendances per 100,000 (weekly)\"\nfrom marts.mart_rates as r\ncross join latest\nwhere r.week_ending = latest.week_ending\norder by r.attendances_per_100k desc",
+      "display": "table",
+      "row": 16,
+      "col": 0,
+      "size_x": 18,
+      "size_y": 6
+    },
+    {
+      "type": "text",
+      "row": 22,
+      "col": 0,
+      "size_x": 18,
+      "size_y": 1,
+      "text": "Population estimate: {{population_years}} (latest available - PHS's population lookup doesn't yet cover the current year)."
+    }
+  ]
+}

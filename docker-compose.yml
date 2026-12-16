@@ -82,6 +82,42 @@ services:
       postgres:
         condition: service_healthy
 
+  # Pinned exact version, not :latest - a Metabase upgrade can change
+  # its own API shape, and dashboards/setup.py depends on that API
+  # staying put between runs. Bound to the host loopback interface only
+  # (same as the warehouse Postgres), since this is a local/demo setup
+  # with no auth in front of it otherwise. Its app database is
+  # metabase-db, never the warehouse: Metabase's own dashboards,
+  # permissions and saved questions live there, completely separate
+  # from the data it reports on.
+  metabase:
+    image: metabase/metabase:v0.65.10
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: ${METABASE_POSTGRES_DB}
+      MB_DB_PORT: 5432
+      MB_DB_USER: ${METABASE_POSTGRES_USER}
+      MB_DB_PASS: ${METABASE_POSTGRES_PASSWORD}
+      MB_DB_HOST: metabase-db
+      # This project reports on NHS data; sending anything about how
+      # it's used to Metabase's own vendor, even anonymised, isn't a
+      # risk worth taking for what update/usage pings are worth. Both
+      # off by default would be reasonable too - set explicitly so the
+      # choice is visible here rather than left to Metabase's default.
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_CHECK_FOR_UPDATES: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    depends_on:
+      metabase-db:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   dagster_db_data:
