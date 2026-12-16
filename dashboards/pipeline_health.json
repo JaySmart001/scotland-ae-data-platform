@@ -4,12 +4,22 @@
   "cards": [
     {
       "type": "question",
+      "name": "Data up to",
+      "sql": "select to_char(max(week_ending), 'DD Mon YYYY') as \"Data up to\"\nfrom marts.mart_trends",
+      "display": "scalar",
+      "row": 0,
+      "col": 15,
+      "size_x": 3,
+      "size_y": 6
+    },
+    {
+      "type": "question",
       "name": "Pipeline health",
       "sql": "select\n    source as \"Source\",\n    status as \"Status\",\n    to_char(last_successful_run_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI \"UTC\"') as \"Last successful run\",\n    days_since_last_success as \"Days since last success\"\nfrom marts.mart_pipeline_health\norder by source",
       "display": "table",
       "row": 0,
       "col": 0,
-      "size_x": 18,
+      "size_x": 15,
       "size_y": 6
     }
   ]

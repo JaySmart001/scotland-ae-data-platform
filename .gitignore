@@ -13,3 +13,10 @@ transform/target/
 transform/dbt_packages/
 transform/logs/
 transform/.user.yml
+orchestration/logs/
+orchestration/.logs_queue/
+orchestration/.nux/
+orchestration/history/
+orchestration/schedules/
+orchestration/storage/
+orchestration/compute_logs/

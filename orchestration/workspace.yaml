@@ -1,0 +1,18 @@
+# Points dagster-webserver and dagster-daemon at the same code location.
+# working_directory makes dagster_project importable without installing
+# it as a package - orchestration/ is bind-mounted the same way the rest
+# of the repo is (see docker-compose.yml), so this picks up code changes
+# without a rebuild, the same as the ingestion and dbt services already do.
+#
+# Relative, not /app/orchestration: for python_module targets, Dagster
+# resolves working_directory relative to the process's own cwd when the
+# CLI starts, not relative to this file - confirmed directly, not
+# assumed. Relative works both in the container (started from /app,
+# WORKDIR in the Dockerfile) and in CI (`dagster definitions validate`
+# run from the repo root, no container involved) as long as whatever
+# invokes `dagster` does so from the repository root both times.
+load_from:
+  - python_module:
+      module_name: dagster_project.definitions
+      attribute: defs
+      working_directory: orchestration

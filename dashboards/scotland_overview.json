@@ -6,9 +6,19 @@
       "type": "text",
       "row": 0,
       "col": 0,
-      "size_x": 18,
+      "size_x": 15,
       "size_y": 6,
       "text": "PHS's own caveat: these weekly statistics should not be used to monitor performance against the 4-hour A&E access standard, because they cover most but not all A&E activity. Figures show the share of patients seen within 4 hours.\n\nThe planned/unplanned attendance breakdown only exists from November 2020 onward; before that, PHS published only a combined total.\n\nContains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), sourced from Public Health Scotland."
+    },
+    {
+      "type": "question",
+      "name": "Data up to",
+      "sql": "select to_char(max(week_ending), 'DD Mon YYYY') as \"Data up to\"\nfrom marts.mart_trends",
+      "display": "scalar",
+      "row": 0,
+      "col": 15,
+      "size_x": 3,
+      "size_y": 6
     },
     {
       "type": "question",

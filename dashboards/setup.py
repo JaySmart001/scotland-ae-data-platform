@@ -12,11 +12,10 @@ stored as references to synced table and field IDs, which differ between
 a fresh install and this one and would make these files impossible to
 replay reliably from a clean database.
 
-Any string in a definition file can use {{latest_week}} or
-{{population_years}} - both filled in from the warehouse itself before
-anything is built, so a dashboard title naming a specific week or
-population year stays correct every time this is replayed, rather than
-a date typed once that goes stale the next time new data arrives.
+Dates and population years are never baked into a card or dashboard
+title by this script - each dashboard has its own "data up to" question,
+querying the warehouse live, so it's current on every page load rather
+than only as current as the last time this script ran.
 """
 
 from __future__ import annotations
@@ -24,7 +23,6 @@ from __future__ import annotations
 import json
 import sys
 import time
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -117,46 +115,6 @@ class MetabaseClient:
         response = self.session.put(f"{self.base_url}{path}", json=payload, timeout=30)
         response.raise_for_status()
         return response.json()
-
-
-def run_query(client: MetabaseClient, database_id: int, sql: str) -> list[list[Any]]:
-    result = client.post(
-        "/api/dataset",
-        {"type": "native", "native": {"query": sql}, "database": database_id},
-    )
-    rows: list[list[Any]] = result["data"]["rows"]
-    return rows
-
-
-def compute_template_values(client: MetabaseClient, database_id: int) -> dict[str, str]:
-    # Both queried live, every run, rather than hard-coded: a dashboard
-    # title stating a stale date or population year would be wrong the
-    # next time this is replayed against newer data, which defeats the
-    # point of generating it instead of typing it once.
-    (latest_week,) = run_query(client, database_id, "select max(week_ending)::text from marts.mart_trends")[0]
-    latest_week_display = datetime.strptime(latest_week, "%Y-%m-%d").strftime("%-d %b %Y")
-
-    (population_years,) = run_query(
-        client,
-        database_id,
-        """select string_agg(distinct population_year::text, ', ' order by population_year::text)
-        from marts.mart_rates
-        where week_ending = (select max(week_ending) from marts.mart_rates)""",
-    )[0]
-
-    return {"latest_week": latest_week_display, "population_years": population_years}
-
-
-def render(value: Any, template_values: dict[str, str]) -> Any:
-    if isinstance(value, str):
-        for key, replacement in template_values.items():
-            value = value.replace(f"{{{{{key}}}}}", replacement)
-        return value
-    if isinstance(value, list):
-        return [render(item, template_values) for item in value]
-    if isinstance(value, dict):
-        return {key: render(item, template_values) for key, item in value.items()}
-    return value
 
 
 def get_or_create_warehouse_database(client: MetabaseClient, settings: Settings) -> int:
@@ -264,7 +222,6 @@ def main() -> None:
     session_token = get_session_token(settings)
     client = MetabaseClient(settings.metabase_base_url, session_token)
     database_id = get_or_create_warehouse_database(client, settings)
-    template_values = compute_template_values(client, database_id)
 
     definition_files = sorted(DASHBOARDS_DIR.glob("*.json"))
     if not definition_files:
@@ -272,7 +229,7 @@ def main() -> None:
         sys.exit(1)
 
     for path in definition_files:
-        definition = render(json.loads(path.read_text()), template_values)
+        definition = json.loads(path.read_text())
         build_dashboard(client, database_id, definition)
 
 

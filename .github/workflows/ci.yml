@@ -169,7 +169,22 @@ jobs:
       # comment on lint-sql in the Makefile).
       - run: make lint-sql
 
-      # 7. Publish the generated dbt docs. Always as a build artifact;
+      # 7. Confirm the Dagster code location actually loads. Needs
+      # transform/target/manifest.json, which step 5's make dbt-build
+      # already produced (the bind-mounted transform/ means the host
+      # runner sees exactly what the container wrote). Run from the
+      # repo root, not orchestration/ itself: orchestration/workspace.yaml's
+      # working_directory is relative, resolved against wherever this
+      # command runs from - from the repo root it correctly resolves to
+      # ./orchestration; from inside orchestration/ it would instead
+      # resolve to orchestration/orchestration, which doesn't exist.
+      # TRANSFORMER_PASSWORD is already set job-wide (used by make
+      # dbt-build above); DAGSTER_HOME is deliberately left unset here,
+      # so this uses a throwaway ephemeral instance rather than trying
+      # to reach the real dagster-db, which isn't running in this job.
+      - run: uv run dagster definitions validate -w orchestration/workspace.yaml
+
+      # 8. Publish the generated dbt docs. Always as a build artifact;
       # additionally to GitHub Pages on main, once Pages is switched on
       # for this repository (Settings -> Pages -> Source: GitHub
       # Actions) - a one-time manual step this workflow can't make for
