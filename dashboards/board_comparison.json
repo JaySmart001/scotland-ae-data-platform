@@ -6,9 +6,19 @@
       "type": "text",
       "row": 0,
       "col": 0,
-      "size_x": 18,
+      "size_x": 15,
       "size_y": 6,
       "text": "PHS's own caveat: these weekly statistics should not be used to monitor performance against the 4-hour A&E access standard, because they cover most but not all A&E activity. Figures show the share of patients seen within 4 hours.\n\nThe planned/unplanned attendance breakdown only exists from November 2020 onward; before that, PHS published only a combined total.\n\nContains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), sourced from Public Health Scotland."
+    },
+    {
+      "type": "question",
+      "name": "Data up to",
+      "sql": "select to_char(max(week_ending), 'DD Mon YYYY') as \"Data up to\"\nfrom marts.mart_trends",
+      "display": "scalar",
+      "row": 0,
+      "col": 15,
+      "size_x": 3,
+      "size_y": 6
     },
     {
       "type": "question",
@@ -33,26 +43,28 @@
       "row": 15,
       "col": 0,
       "size_x": 18,
-      "size_y": 1,
-      "text": "Ranked on the 13-week rolling share, not a single week, since a single week is noisy for a small board - 13 weeks to {{latest_week}}."
+      "size_y": 2,
+      "text": "Ranked on the 13-week rolling share, not a single week, since a single week is noisy for a small board - see \"Data up to\" above for the period this covers."
     },
     {
       "type": "question",
       "name": "Attendances per 100,000 by board",
       "sql": "with latest as (\n    select max(week_ending) as week_ending from marts.mart_rates\n)\nselect\n    r.board_name as \"Health board\",\n    r.attendances_per_100k as \"Attendances per 100,000 (weekly)\"\nfrom marts.mart_rates as r\ncross join latest\nwhere r.week_ending = latest.week_ending\norder by r.attendances_per_100k desc",
       "display": "table",
-      "row": 16,
+      "row": 17,
       "col": 0,
       "size_x": 18,
       "size_y": 6
     },
     {
-      "type": "text",
-      "row": 22,
+      "type": "question",
+      "name": "Population estimate",
+      "sql": "select\n    string_agg(distinct population_year::text, ', ' order by population_year::text)\n    || ' (latest available - PHS''s population lookup doesn''t yet cover the current year)' as \"Population estimate\"\nfrom marts.mart_rates\nwhere week_ending = (select max(week_ending) from marts.mart_rates)",
+      "display": "scalar",
+      "row": 23,
       "col": 0,
       "size_x": 18,
-      "size_y": 1,
-      "text": "Population estimate: {{population_years}} (latest available - PHS's population lookup doesn't yet cover the current year)."
+      "size_y": 2
     }
   ]
 }

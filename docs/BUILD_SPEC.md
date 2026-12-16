@@ -388,7 +388,7 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 
 **Automation**
 - [ ] GitHub Actions CI: ruff, mypy, sqlfluff (jinja templater for non-dbt SQL, dbt templater for transform/ after dbt deps - see ADR 0010), unit tests, Postgres service, ingest fixtures, dbt build (no freshness check in CI)
-- [ ] Dagster assets and weekly schedule
+- [x] Dagster assets and weekly schedule. One asset graph (4 ingestion assets, 14 dbt assets, 61 dbt tests as asset checks), weekly on Wednesdays 06:00 Europe/London, retries on the ingestion assets, a run failure sensor. See [ADR 0011](adr/0011-dagster-over-airflow.md)
 - [x] Metabase pages for the Scotland overview, board comparison and pipeline health, with definitions exported through the API (`dashboards/`, built with `make dashboards`). Site drill-down (page 3 in the Serving layer section below) isn't built yet
 
 **Documentation**
@@ -404,9 +404,9 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 - [ ] dbt unit tests (dbt 1.8 or later) for `mart_trends`: fixed input rows and expected output for LAG, rolling windows and year-on-year logic
 - [ ] Model contracts on every mart, enforcing column names and data types
 - [ ] Upgrade `dim_site` and `dim_health_board` to SCD Type 2: rebuild past board changes from the lookup's 2014 and 2019 code columns, and use dbt snapshots to capture changes from now on
-- [ ] README list of exact Microsoft equivalents: `ON CONFLICT` to `MERGE`, dbt-postgres to dbt-sqlserver or dbt-fabric, Dagster to Azure Data Factory or Fabric pipelines
+- [x] README list of exact Microsoft equivalents: `ON CONFLICT` to `MERGE`, dbt-postgres to dbt-sqlserver or dbt-fabric, Dagster to Azure Data Factory or Fabric pipelines
 - [ ] testcontainers integration test, including the idempotency check
-- [ ] Dagster sensors, failure alerts and backfills by week partition
+- [ ] Dagster backfills by week partition (the run failure sensor is built - see the Automation checklist above)
 - [ ] dbt run results parsed into the audit schema, plus the pipeline health page
 - [ ] Documented `EXPLAIN ANALYZE` tuning example
 - [ ] dbt docs published to GitHub Pages

@@ -1,0 +1,17 @@
+# Bind-mounted over /app/.env for dagster-webserver and dagster-daemon
+# only (see docker-compose.yml) - deliberately empty.
+#
+# Dagster's CLI auto-loads a .env file from its own working directory
+# and applies it with os.environ[key] = value for every key present,
+# unconditionally overriding whatever the container's real environment
+# already set - confirmed directly: every ingestion asset connected to
+# postgres:5432 correctly under a plain `docker compose exec`, but to
+# localhost:5433 (the host-published port, meaningless inside a
+# container) once Dagster's own CLI had re-applied the real .env file
+# this repository's root bind-mount also makes visible at /app/.env,
+# which deliberately holds host-only values for POSTGRES_HOST/
+# POSTGRES_PORT (see .env.example) for `uv run` commands run outside
+# Docker. This file shadows that one for exactly these two services,
+# so Dagster finds nothing to override with and the container's own
+# environment: block wins, the same as it already does for every other
+# service in this stack.

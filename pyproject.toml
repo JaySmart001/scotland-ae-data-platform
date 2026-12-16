@@ -30,6 +30,15 @@ dependencies = [
     # dbt-core resolves to a compatible version instead, pinned exactly
     # in uv.lock either way.
     "dbt-postgres==1.11.0",
+    # Exact-pinned, all four together: Dagster's core and library
+    # packages (dagster-postgres, dagster-dbt) release in lockstep and
+    # aren't meant to be mixed across versions - confirmed these four
+    # specific versions load this project's definitions and build the
+    # dbt manifest correctly before pinning them.
+    "dagster==1.13.34",
+    "dagster-webserver==1.13.34",
+    "dagster-postgres==0.29.34",
+    "dagster-dbt==0.29.34",
 ]
 
 [dependency-groups]

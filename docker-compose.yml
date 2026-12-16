@@ -118,6 +118,112 @@ services:
       metabase-db:
         condition: service_healthy
 
+  # dagster-webserver and dagster-daemon both load the same code
+  # location (orchestration/workspace.yaml), which needs the manifest
+  # `dbt parse` produces before Dagster will import
+  # dbt_project.definitions. That has to happen exactly once, in a
+  # service of its own, not in each of the two services' own startup
+  # command: both containers share the same bind-mounted
+  # transform/dbt_packages/, and two `dbt deps` runs racing against it
+  # concurrently crashed one of them outright (confirmed directly -
+  # `FileNotFoundError` mid-rmtree, one process deleting a package
+  # directory the other was still extracting into). `dbt parse` needs
+  # no warehouse connection, so this never waits on Postgres the way an
+  # actual `dbt build` would - it only needs TRANSFORMER_PASSWORD set
+  # so profiles.yml's env_var() calls don't fail outright, even though
+  # nothing here actually connects with it.
+  dagster-dbt-prepare:
+    image: scotland-ae-pipeline
+    build: .
+    command: bash -c "cd transform && dbt deps --quiet && dbt parse --quiet"
+    environment:
+      TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
+    volumes:
+      - .:/app
+
+  # This code location needs both LOADER_PASSWORD and
+  # TRANSFORMER_PASSWORD, never the superuser - see ADR 0011 for why
+  # that's not a least-privilege violation: the ingestion assets use
+  # loader, the dbt asset uses transformer (via profiles.yml, same as
+  # the dbt service above), and no single asset's materialization
+  # function ever touches the credential that isn't its own.
+  dagster-webserver:
+    image: scotland-ae-pipeline
+    build: .
+    # Run from /app (the Dockerfile's own WORKDIR), not from inside
+    # orchestration/ itself - workspace.yaml's working_directory is
+    # relative, resolved against wherever this command is invoked from,
+    # not against workspace.yaml's own location.
+    command: dagster-webserver -h 0.0.0.0 -p 3001 -w orchestration/workspace.yaml
+    ports:
+      - "127.0.0.1:3001:3001"
+    environment:
+      DAGSTER_HOME: /app/orchestration
+      DAGSTER_POSTGRES_DB: ${DAGSTER_POSTGRES_DB}
+      DAGSTER_POSTGRES_USER: ${DAGSTER_POSTGRES_USER}
+      DAGSTER_POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      LOADER_PASSWORD: ${LOADER_PASSWORD}
+      TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
+      CKAN_BASE_URL: ${CKAN_BASE_URL}
+      DBT_PROFILES_DIR: /app/transform
+    volumes:
+      - .:/app
+      # Shadows the real .env (see orchestration/.dagster-env for why):
+      # Dagster's own CLI auto-loads .env from its working directory and
+      # overrides the environment above with whatever it finds there,
+      # unconditionally - the real .env's host-only POSTGRES_HOST/PORT
+      # values (meant for `uv run` on the host, see .env.example) would
+      # otherwise silently replace postgres:5432 with localhost:5433.
+      - ./orchestration/.dagster-env:/app/.env:ro
+    # python3, not curl: the shared image is python:3.12-slim, which has
+    # neither curl nor wget - confirmed directly rather than assumed,
+    # after this healthcheck failed with "curl: not found" despite the
+    # server itself responding fine to the same URL from the host.
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3001/server_info')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    depends_on:
+      dagster-dbt-prepare:
+        condition: service_completed_successfully
+      dagster-db:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  dagster-daemon:
+    image: scotland-ae-pipeline
+    build: .
+    command: dagster-daemon run -w orchestration/workspace.yaml
+    environment:
+      DAGSTER_HOME: /app/orchestration
+      DAGSTER_POSTGRES_DB: ${DAGSTER_POSTGRES_DB}
+      DAGSTER_POSTGRES_USER: ${DAGSTER_POSTGRES_USER}
+      DAGSTER_POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      LOADER_PASSWORD: ${LOADER_PASSWORD}
+      TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
+      CKAN_BASE_URL: ${CKAN_BASE_URL}
+      DBT_PROFILES_DIR: /app/transform
+    volumes:
+      - .:/app
+      # Same reason as dagster-webserver above.
+      - ./orchestration/.dagster-env:/app/.env:ro
+    depends_on:
+      dagster-dbt-prepare:
+        condition: service_completed_successfully
+      dagster-db:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   dagster_db_data:

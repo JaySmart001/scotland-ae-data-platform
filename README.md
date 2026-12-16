@@ -14,6 +14,7 @@ An end-to-end ELT platform for Public Health Scotland's weekly Emergency Departm
 | Ingestion test coverage | 100% of the Python package, against a real Postgres (`testcontainers`) |
 | CI | ruff, mypy, sqlfluff, pytest, a full dbt build, all on every push |
 | Dashboards | 3 (Scotland overview, board comparison, pipeline health), built from `dashboards/*.json` with `make dashboards` |
+| Orchestration | Dagster, one asset graph from ingestion through dbt, weekly schedule plus a failure sensor |
 
 Every non-obvious design decision is recorded in [docs/adr/](docs/adr/), so I'm not relying on memory to explain why things are the way they are.
 
@@ -40,12 +41,12 @@ flowchart LR
     Raw -->|dbt staging| Staging[("staging schema\nclean, typed, one view per source")]
     Staging -->|dbt marts| Marts[("marts schema\nstar schema: dims, facts, trends, rates")]
     Marts --> Dashboard["Metabase\nScotland overview, board comparison, pipeline health"]
-    Orchestrator["Dagster\n(planned)"] -.->|schedules, retries| CKAN
-    Orchestrator -.-> Raw
-    Orchestrator -.-> Marts
+    Orchestrator["Dagster\nweekly schedule, retries, failure sensor"] -->|schedules, retries| CKAN
+    Orchestrator --> Raw
+    Orchestrator --> Marts
 ```
 
-Every arrow from PHS to `marts` exists and is tested today, and now so does the arrow into Metabase. Dagster, shown dashed, is the one piece still to build - see [Limitations and next steps](#limitations-and-next-steps).
+Every arrow in this diagram exists and is tested today - ingestion, dbt, the dashboard and the schedule driving all of it.
 
 ## Quick start
 
@@ -57,7 +58,7 @@ make up                     # starts the warehouse Postgres
 make run                    # migrate -> ingest every source from the live API -> dbt build, stops on first failure
 ```
 
-`make run` ingests all four sources from the real PHS API and builds the full star schema. It takes a couple of minutes and needs no further input. Other useful targets:
+`make run` ingests all four sources from the real PHS API and builds the full star schema. It takes a couple of minutes and needs no further input. `make up` also starts Metabase (http://127.0.0.1:3000) and the Dagster webserver (http://127.0.0.1:3001), where the weekly schedule and the asset graph are visible immediately. Other useful targets:
 
 | Target | What it does |
 |---|---|
@@ -181,7 +182,11 @@ Every ADR covers context, the decision, alternatives considered and consequences
 
 Metabase connects to the warehouse with the `reporter` role only, so it can read `marts` and nothing else - confirmed directly against a live container, not just by reading the grant scripts. Every dashboard, question and the warehouse connection itself are built by `make dashboards` through the Metabase API, from the definitions in `dashboards/`, so a fresh clone gets the same three pages with no clicking.
 
-Site drill-down (filter by board and site, with year-on-year comparison) is the one dashboard page from the original design not built yet - see [Limitations and next steps](#limitations-and-next-steps). Dagster (scheduling) isn't built either; `make run` by hand is still how this pipeline runs today.
+Site drill-down (filter by board and site, with year-on-year comparison) is the one dashboard page from the original design not built yet - see [Limitations and next steps](#limitations-and-next-steps).
+
+Dagster schedules the whole pipeline now: one job, running ingestion then dbt in that order because the asset graph says so, not because of where a schedule happens to call them. `dagster-dbt` turns every dbt model, source and test into an asset and an asset check, and the four ingestion assets share the same asset key `dagster-dbt` already gives each dbt source (`["raw", "ae_weekly"]` and so on), so the two halves of the pipeline connect into one graph with no extra wiring. The job runs weekly, Wednesdays at 06:00 Europe/London (PHS publishes Tuesdays), with retries on the ingestion assets and a sensor that logs a run failure clearly. See [ADR 0011](docs/adr/0011-dagster-over-airflow.md) for why Dagster over Airflow, and why the one code location holding both the `loader` and `transformer` credentials isn't a least-privilege gap.
+
+![Dagster asset graph](docs/images/dagster_asset_graph.png)
 
 **Scotland overview** - weekly attendances, share seen within 4 hours, waits over 8 and 12 hours, and the rolling 4- and 13-week share, all summed across every board rather than averaged across them.
 
@@ -199,7 +204,7 @@ Site drill-down (filter by board and site, with year-on-year comparison) is the 
 
 The PHS data used here is aggregated, open data under the Open Government Licence, with no patient identifiers, so there's no personal data in this project to protect. If this were patient-level NHS data instead, the project would need a Data Protection Impact Assessment before any processing and a documented lawful basis under UK GDPR, the Caldicott principles (use the minimum data necessary, access on a need-to-know basis, with a named Caldicott Guardian accountable for it), pseudonymisation of identifiers such as the CHI number with the mapping key held separately from the data itself, small-number suppression in every output to prevent re-identification from low counts, role-based access and row-level security on top of the schema-level roles already here, encryption at rest and in transit, audit logging of who accessed what rather than just what the pipeline did, and documented retention and deletion rules, including how a deletion request would actually be carried out across raw, staging and marts.
 
-Metabase's own anonymous usage tracking and update checks are both switched off (`MB_ANON_TRACKING_ENABLED`, `MB_CHECK_FOR_UPDATES` in `docker-compose.yml`). Neither would send PHS data itself, but a project reporting on health data shouldn't phone home anything at all by default if turning it off costs nothing.
+Metabase's own anonymous usage tracking and update checks are both switched off (`MB_ANON_TRACKING_ENABLED`, `MB_CHECK_FOR_UPDATES` in `docker-compose.yml`). Neither would send PHS data itself, but a project reporting on health data shouldn't phone home anything at all by default if turning it off costs nothing. Dagster's own telemetry is switched off the same way, in `orchestration/dagster.yaml`.
 
 ## Production translation
 
@@ -210,7 +215,7 @@ This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft
 | PostgreSQL | SQL Server, Azure SQL, or Microsoft Fabric's warehouse |
 | `psycopg` + `ON CONFLICT ... DO UPDATE` | `MERGE` |
 | dbt-postgres | dbt-sqlserver or dbt-fabric (same dbt project, different adapter) |
-| Dagster (planned) | Azure Data Factory or a Fabric pipeline |
+| Dagster | Azure Data Factory or a Fabric pipeline (see [ADR 0011](docs/adr/0011-dagster-over-airflow.md) for the gap between them) |
 | Metabase | Power BI |
 | GitHub Actions | Azure DevOps Pipelines |
 
@@ -218,7 +223,7 @@ This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft
 
 `raw` never deletes. The upsert only inserts and updates, so if PHS ever withdrew a row entirely, rather than revising it, nothing would currently flag it. Since `ae_weekly` is a full-file reload every run, detecting this is possible by comparing each batch's keys against what's already in `raw` and flagging anything missing. Not built yet.
 
-Dagster isn't built yet. Scheduling currently means running `make run` by hand. Metabase's site drill-down page (filter by board and site, with year-on-year comparison) is also still outstanding; the other three pages are built.
+Metabase's site drill-down page (filter by board and site, with year-on-year comparison) is still outstanding; the other three pages are built. Dagster's backfills by week partition are a Version 2 item - today a gap gets fixed by re-running the job, not by backfilling a specific range.
 
 Beyond that: SCD Type 2 for `dim_site` and `dim_health_board`, rebuilt from the lookup's own 2014/2019 code history, model contracts on every mart, more dbt unit tests for the rolling-window logic in `mart_trends`, and a documented `EXPLAIN ANALYZE` tuning example.
 

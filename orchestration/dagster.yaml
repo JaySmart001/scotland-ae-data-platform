@@ -1,0 +1,54 @@
+# Dagster's own instance config: where it keeps run history, event logs
+# and schedule/sensor state. dagster-db only, the same split as
+# Metabase's own metadata database - never the warehouse, which holds
+# the actual pipeline's data, not Dagster's bookkeeping about running it.
+#
+# DAGSTER_HOME (set in docker-compose.yml) must point at the directory
+# containing this file; dagster-webserver and dagster-daemon both read
+# it independently, so both must see the same config to agree on where
+# the one shared instance's state lives.
+
+telemetry:
+  enabled: false
+
+run_storage:
+  module: dagster_postgres.run_storage
+  class: PostgresRunStorage
+  config:
+    postgres_db:
+      hostname: dagster-db
+      port: 5432
+      username:
+        env: DAGSTER_POSTGRES_USER
+      password:
+        env: DAGSTER_POSTGRES_PASSWORD
+      db_name:
+        env: DAGSTER_POSTGRES_DB
+
+event_log_storage:
+  module: dagster_postgres.event_log
+  class: PostgresEventLogStorage
+  config:
+    postgres_db:
+      hostname: dagster-db
+      port: 5432
+      username:
+        env: DAGSTER_POSTGRES_USER
+      password:
+        env: DAGSTER_POSTGRES_PASSWORD
+      db_name:
+        env: DAGSTER_POSTGRES_DB
+
+schedule_storage:
+  module: dagster_postgres.schedule_storage
+  class: PostgresScheduleStorage
+  config:
+    postgres_db:
+      hostname: dagster-db
+      port: 5432
+      username:
+        env: DAGSTER_POSTGRES_USER
+      password:
+        env: DAGSTER_POSTGRES_PASSWORD
+      db_name:
+        env: DAGSTER_POSTGRES_DB
