@@ -31,6 +31,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DASHBOARDS_DIR = Path(__file__).parent
 WAREHOUSE_DATABASE_NAME = "Scotland A&E warehouse"
+HOMEPAGE_DASHBOARD_NAME = "Scotland overview"
 
 
 class Settings(BaseSettings):
@@ -114,7 +115,11 @@ class MetabaseClient:
     def put(self, path: str, payload: dict[str, Any]) -> Any:
         response = self.session.put(f"{self.base_url}{path}", json=payload, timeout=30)
         response.raise_for_status()
-        return response.json()
+        # Some endpoints (the admin setting ones used for the homepage
+        # dashboard) return 204 with no body - every dashboard/card
+        # endpoint this was written for returns the updated object, but
+        # that's not true everywhere, so this can't assume a body.
+        return response.json() if response.content else None
 
 
 def get_or_create_warehouse_database(client: MetabaseClient, settings: Settings) -> int:
@@ -216,6 +221,17 @@ def build_dashboard(client: MetabaseClient, database_id: int, definition: dict[s
     print(f"Built dashboard {definition['name']!r} ({len(dashcards)} cards)")
 
 
+def set_homepage_dashboard(client: MetabaseClient, name: str) -> None:
+    existing = client.get("/api/dashboard")
+    match = next((d for d in existing if d["name"] == name), None)
+    if match is None:
+        print(f"Could not find dashboard {name!r} to set as homepage", file=sys.stderr)
+        return
+    client.put("/api/setting/custom-homepage", {"value": True})
+    client.put("/api/setting/custom-homepage-dashboard", {"value": match["id"]})
+    print(f"Set {name!r} as the Metabase homepage")
+
+
 def main() -> None:
     settings = Settings()
     wait_for_health(settings.metabase_base_url)
@@ -231,6 +247,8 @@ def main() -> None:
     for path in definition_files:
         definition = json.loads(path.read_text())
         build_dashboard(client, database_id, definition)
+
+    set_homepage_dashboard(client, HOMEPAGE_DASHBOARD_NAME)
 
 
 if __name__ == "__main__":

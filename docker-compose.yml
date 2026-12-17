@@ -224,6 +224,39 @@ services:
       postgres:
         condition: service_healthy
 
+  # Runs dashboards/setup.py inside the same shared image as ingestion
+  # and dbt, rather than on the host with uv - Docker is the only
+  # Quick-start requirement this way, uv stays a test/lint-only tool.
+  # Talks to Metabase over the compose network (metabase:3000), not the
+  # host-published port this script might otherwise default to.
+  # profiles: a service with no dependents and a plain `up`/`down`
+  # lifecycle like this one still starts on every `make up` otherwise -
+  # confirmed directly, a plain `docker compose up -d` ran this
+  # alongside everything else with no raw data loaded yet. A profile
+  # with nothing in COMPOSE_PROFILES opts it out of `up` while leaving
+  # `docker compose run --rm dashboards` (what `make dashboards` calls)
+  # unaffected - `run` always starts the exact service named, profile
+  # or not.
+  dashboards:
+    image: scotland-ae-pipeline
+    build: .
+    profiles: ["manual"]
+    command: python dashboards/setup.py
+    environment:
+      METABASE_BASE_URL: http://metabase:3000
+      METABASE_ADMIN_EMAIL: ${METABASE_ADMIN_EMAIL}
+      METABASE_ADMIN_PASSWORD: ${METABASE_ADMIN_PASSWORD}
+      METABASE_ADMIN_FIRST_NAME: ${METABASE_ADMIN_FIRST_NAME}
+      METABASE_ADMIN_LAST_NAME: ${METABASE_ADMIN_LAST_NAME}
+      METABASE_SITE_NAME: ${METABASE_SITE_NAME}
+      POSTGRES_DB: ${POSTGRES_DB}
+      REPORTER_PASSWORD: ${REPORTER_PASSWORD}
+    volumes:
+      - .:/app
+    depends_on:
+      metabase:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   dagster_db_data:

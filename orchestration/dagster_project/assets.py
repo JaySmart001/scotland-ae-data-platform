@@ -22,7 +22,7 @@ the error is otherwise silent until a server actually tries to load
 this file.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +42,7 @@ from dagster import (
     RetryPolicy,
     asset,
 )
-from dagster_dbt import DbtCliResource, DbtProject, dbt_assets
+from dagster_dbt import DagsterDbtTranslator, DbtCliResource, DbtProject, dbt_assets
 
 TRANSFORM_DIR = Path(__file__).parent.parent.parent / "transform"
 
@@ -86,7 +86,22 @@ DbtStreamEvent = (
 )
 
 
-@dbt_assets(manifest=dbt_project.manifest_path, project=dbt_project)
+class _TransformGroupDbtTranslator(DagsterDbtTranslator):
+    # dagster-dbt's own default group name is "default" for every model
+    # with no explicit dbt group config - meaningless next to the
+    # ingestion assets' "ingestion" group. "transform" names what this
+    # half of the graph actually is, so the asset graph reads
+    # ingestion -> transform, the same two words the rest of this
+    # project already uses for these two layers.
+    def get_group_name(self, dbt_resource_props: Mapping[str, Any]) -> str | None:
+        return "transform"
+
+
+@dbt_assets(
+    manifest=dbt_project.manifest_path,
+    project=dbt_project,
+    dagster_dbt_translator=_TransformGroupDbtTranslator(),
+)
 def dbt_models(context: AssetExecutionContext, dbt: DbtCliResource) -> Iterator[DbtStreamEvent]:
     # dbt's own data tests surface as Dagster asset checks automatically
     # (DagsterDbtTranslatorSettings.enable_asset_checks defaults to

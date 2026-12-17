@@ -8,7 +8,7 @@ An end-to-end ELT platform for Public Health Scotland's weekly Emergency Departm
 | | |
 |---|---|
 | Sources | 4 (weekly A&E activity, A&E sites, health board codes, NRS population estimates) |
-| A&E activity history | 43,814 rows, week ending 2015-02-22 to 2026-11-29 |
+| A&E activity history | around 44,000 rows, week ending 2015-02-22 onward (grows weekly as PHS publishes) |
 | dbt models | 14 (4 staging views, 4 dimensions, 2 facts, 4 marts) |
 | Tests | 66 (generic, package, singular and a dbt unit test) |
 | Ingestion test coverage | 100% of the Python package, against a real Postgres (`testcontainers`) |
@@ -48,26 +48,34 @@ flowchart LR
 
 Every arrow in this diagram exists and is tested today - ingestion, dbt, the dashboard and the schedule driving all of it.
 
+## Prerequisites
+
+Docker Desktop and `make` are all the Quick start needs - everything runs in containers. `uv` is only needed for running tests or linting directly on the host (see the targets table below).
+
+> **macOS note:** clone somewhere other than Desktop, Documents or Downloads. macOS blocks Docker Desktop from reading and writing inside those three folders by default, which makes Postgres fail on startup with `could not read from input file: Input/output error`. Either clone elsewhere (e.g. `~/code/`), or grant Docker access under System Settings → Privacy & Security → Files and Folders.
+
 ## Quick start
 
 ```bash
 git clone https://github.com/JaySmart001/scotland-ae-data-platform.git
 cd scotland-ae-data-platform
-cp .env.example .env        # fill in LOADER_PASSWORD, TRANSFORMER_PASSWORD, REPORTER_PASSWORD, POSTGRES_PASSWORD with any values
-make up                     # starts the warehouse Postgres
+make env                    # creates .env from .env.example with random passwords, never overwrites an existing one
+make up                     # starts every container: warehouse Postgres, Metabase, Dagster
 make run                    # migrate -> ingest every source from the live API -> dbt build, stops on first failure
+make dashboards             # builds all three Metabase dashboards through the API - no clicking required
 ```
 
-`make run` ingests all four sources from the real PHS API and builds the full star schema. It takes a couple of minutes and needs no further input. `make up` also starts Metabase (http://127.0.0.1:3000) and the Dagster webserver (http://127.0.0.1:3001), where the weekly schedule and the asset graph are visible immediately. Other useful targets:
+`make run` ingests all four sources from the real PHS API and builds the full star schema. It takes a couple of minutes and needs no further input. `make up` also starts Metabase (http://127.0.0.1:3000) and the Dagster webserver (http://127.0.0.1:3001), where the weekly schedule and the asset graph are visible immediately - but Metabase has no dashboards until `make dashboards` runs. Other useful targets:
 
 | Target | What it does |
 |---|---|
+| `make env` | creates `.env` from `.env.example` with random passwords filled in, without touching an existing `.env` |
 | `make test` | Python unit and integration tests (`testcontainers` spins up a real throwaway Postgres) |
 | `make lint` | ruff, mypy, sqlfluff (non-dbt SQL) |
 | `make lint-sql` | sqlfluff on the dbt SQL, with the dbt templater (needs `make up` first) |
 | `make dbt-build` | just the dbt layer, against whatever is already in `raw` |
 | `make docs` | generates dbt docs locally into `transform/target` |
-| `make dashboards` | builds every Metabase dashboard from `dashboards/*.json` through the API - no clicking required (needs `METABASE_ADMIN_EMAIL`/`METABASE_ADMIN_PASSWORD` set in `.env`) |
+| `make dashboards` | builds every Metabase dashboard from `dashboards/*.json` through the API, in its own container - no clicking, no uv required |
 | `make reset` | tears everything down, including the database volume |
 
 ## Data model
@@ -175,6 +183,8 @@ Every ADR covers context, the decision, alternatives considered and consequences
 | [0008](docs/adr/0008-freshness-field.md) | Source freshness is measured on `_ingested_at`, not `_updated_at` |
 | [0009](docs/adr/0009-year-on-year-rule.md) | Year-on-year is 364 days earlier, not the same ISO week number |
 | [0010](docs/adr/0010-sqlfluff-dbt-templater.md) | sqlfluff lints dbt SQL with the dbt templater, not the jinja templater |
+| [0011](docs/adr/0011-dagster-over-airflow.md) | Dagster over Airflow, and why one code location holding both the `loader` and `transformer` credentials isn't a least-privilege gap |
+| [0012](docs/adr/0012-change-check-watermark-in-audit.md) | The change-check watermark lives in `audit.pipeline_runs`, not in `raw`'s own rows |
 
 `learning_log.md` is a shorter, separate record of the bugs behind these decisions, and a few that didn't need a full ADR.
 
@@ -188,15 +198,15 @@ Dagster schedules the whole pipeline now: one job, running ingestion then dbt in
 
 ![Dagster asset graph](docs/images/dagster_asset_graph.png)
 
-**Scotland overview** - weekly attendances, share seen within 4 hours, waits over 8 and 12 hours, and the rolling 4- and 13-week share, all summed across every board rather than averaged across them.
+**Scotland overview** - weekly attendances, share seen within 4 hours, waits over 8 and 12 hours, and weekly against 13-week rolling share within 4 hours, all summed across every board rather than averaged across them.
 
 ![Scotland overview dashboard](docs/images/scotland_overview.png)
 
-**Board comparison** - every board's share within 4 hours on the latest available week, and attendances per 100,000 population, including which boards are using a fallback population year because 2026's isn't published yet.
+**Board comparison** - every board ranked on its 13-week rolling share within 4 hours (a single week is too noisy for a small board), and attendances per 100,000 population, with a caption noting which boards are using a fallback population year because 2026's isn't published yet.
 
 ![Board comparison dashboard](docs/images/board_comparison.png)
 
-**Pipeline health** - the same `mart_pipeline_health` data the README's architecture diagram describes, read by `reporter` without ever being granted access to `audit` directly.
+**Pipeline health** - the latest ingestion run per source and whether any run is stuck, from `mart_pipeline_health`, read by `reporter` without ever being granted access to `audit` directly.
 
 ![Pipeline health dashboard](docs/images/pipeline_health.png)
 

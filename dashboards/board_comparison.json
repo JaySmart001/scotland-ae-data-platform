@@ -12,8 +12,8 @@
     },
     {
       "type": "question",
-      "name": "Data up to",
-      "sql": "select to_char(max(week_ending), 'DD Mon YYYY') as \"Data up to\"\nfrom marts.mart_trends",
+      "name": "Latest week ending",
+      "sql": "select to_char(max(week_ending), 'DD Mon YYYY') as \"Latest week ending\"\nfrom marts.mart_trends",
       "display": "scalar",
       "row": 0,
       "col": 15,
@@ -31,7 +31,8 @@
         "graph.y_axis.min": 0,
         "graph.y_axis.max": 100,
         "graph.y_axis.auto_range": false,
-        "graph.show_values": true
+        "graph.show_values": true,
+        "graph.label_value_frequency": "all"
       },
       "row": 6,
       "col": 0,
@@ -44,7 +45,7 @@
       "col": 0,
       "size_x": 18,
       "size_y": 2,
-      "text": "Ranked on the 13-week rolling share, not a single week, since a single week is noisy for a small board - see \"Data up to\" above for the period this covers."
+      "text": "Ranked on the 13-week rolling share, not a single week, since a single week is noisy for a small board - see \"Latest week ending\" above for the period this covers."
     },
     {
       "type": "question",
