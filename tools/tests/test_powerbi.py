@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from collections.abc import Callable
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -303,7 +303,7 @@ def weekly_rows(board: str, weeks: int, skip: set[int] | None = None) -> list[Ro
 
 def trends_for(weekly: list[Row]) -> list[tuple[Any, ...]]:
     """What mart_trends would hold: row windows over each board's rows in order."""
-    out: list[tuple[Any, ...]] = []
+    out: list[list[Any]] = []
     by_board: dict[str, list[Row]] = {}
     for row in weekly:
         by_board.setdefault(row[0], []).append(row)
@@ -318,8 +318,30 @@ def trends_for(weekly: list[Row]) -> list[tuple[Any, ...]]:
                     sum(r[4] for r in window) if full else None,
                 ]
             prior = rows[i - 52][3] if i >= 52 else None
-            out.append((board, week, *sums, prior))
-    return out
+            out.append([board, week, *sums, prior])
+    # rank() over (partition by week_ending order by share desc), on round(100.0 * n / d, 1).
+    by_week: dict[date, list[list[Any]]] = {}
+    for trend in out:
+        by_week.setdefault(trend[1], []).append(trend)
+    for rows_in_week in by_week.values():
+        weekly_share = {
+            id(r): sql_share(*next(w[3:5] for w in weekly if w[0] == r[0] and w[2] == r[1]))
+            for r in rows_in_week
+        }
+        rolling_share = {id(r): sql_share(r[4], r[5]) if r[4] is not None else None for r in rows_in_week}
+        for r in rows_in_week:
+            for shares in (weekly_share, rolling_share):
+                mine = shares[id(r)]
+                r.append(
+                    None
+                    if mine is None
+                    else 1 + sum(1 for v in shares.values() if v is not None and v > mine)
+                )
+    return [tuple(r) for r in out]
+
+
+def sql_share(attendances: int, within: int) -> Decimal:
+    return (Decimal(within) * 100 / Decimal(attendances)).quantize(Decimal("0.1"), ROUND_HALF_UP)
 
 
 def test_rolling_windows_are_blank_until_full() -> None:
@@ -354,6 +376,57 @@ def test_rank_is_by_13_week_share_highest_first_and_blank_before_13_weeks(
     boards = {r.level: r.rank_13w for r in rows if r.week_ending == last and r.level != pp.SCOTLAND}
     assert boards == {"A": 1, "B": 2}
     assert all(r.rank_13w is None for r in rows if r.week_ending == START)
+    assert {r.level: r.rank_weekly for r in rows if r.week_ending == START} == {
+        "A": 1,
+        "B": 2,
+        pp.SCOTLAND: None,
+    }
+
+
+def test_ranks_are_among_every_board_even_when_only_one_is_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The DAX query filters to the parity boards the way a slicer would. ALL keeps the
+    # rank among every board, as mart_trends has it; ALLSELECTED would make B first.
+    monkeypatch.setattr(pp, "BOARDS", ("B",))
+    weekly = [
+        (b, n, w, a, within - offset)
+        for offset, board in ((0, "A"), (10, "B"), (20, "C"))
+        for b, n, w, a, within in weekly_rows(board, 13)
+    ]
+    rates = [(b, w, a, 1000) for b, _, w, a, _ in weekly]
+    rows, _, problems = pp.compute(weekly, rates, trends_for(weekly))
+    assert problems == []
+    last = START + timedelta(days=7 * 12)
+    b = next(r for r in rows if r.level == "B" and r.week_ending == last)
+    assert (b.rank_13w, b.rank_weekly) == (2, 2)
+
+
+def test_ranks_tie_at_the_marts_precision_and_skip() -> None:
+    # 56.64% and 56.61% are both 56.6 in the marts, so they tie, and the next board is 3rd.
+    week = START
+    series = {
+        "A": {week: pp.Week(10000, 5664)},
+        "B": {week: pp.Week(10000, 5661)},
+        "C": {week: pp.Week(10000, 5000)},
+    }
+    assert pp.ranks(series, week, 1) == {"A": 1, "B": 1, "C": 3}
+
+
+def test_ranks_round_half_up_like_the_marts() -> None:
+    # 56.65% exactly is 56.7 in SQL's round(), so it ties with 56.70%. Unrounded,
+    # or rounded half to even (56.6), A would come second.
+    series = {"A": {START: pp.Week(2000, 1133)}, "B": {START: pp.Week(1000, 567)}}
+    assert pp.ranks(series, START, 1) == {"A": 1, "B": 1}
+
+
+def test_cross_check_fails_when_a_rank_differs_from_mart_trends() -> None:
+    weekly = weekly_rows("A", 13) + [(b, n, w, a, x - 10) for b, n, w, a, x in weekly_rows("B", 13)]
+    trends = trends_for(weekly)
+    swapped = [(*t[:7], 3 - t[7], t[8]) if t[1] == START else t for t in trends]
+    _, _, problems = pp.compute(weekly, [(b, w, a, 1000) for b, _, w, a, _ in weekly], swapped)
+    assert sorted(problems) == [
+        f"A {START}: weekly rank 1 here, 2 in mart_trends",
+        f"B {START}: weekly rank 2 here, 1 in mart_trends",
+    ]
 
 
 def test_cross_check_fails_when_a_week_is_missing() -> None:
@@ -362,13 +435,29 @@ def test_cross_check_fails_when_a_week_is_missing() -> None:
     weekly = weekly_rows("A", 30) + weekly_rows("B", 30, skip={20})
     rates = [(b, w, a, 1000) for b, _, w, a, _ in weekly]
     _, _, problems = pp.compute(weekly, rates, trends_for(weekly))
-    assert problems
-    assert all(p.startswith("B ") for p in problems)
+    assert any(p.startswith("B ") and "rolling" in p for p in problems)
+    # A's own windows are fine; only its rank moves, because B's 13-week share does.
+    assert all(p.startswith("B ") or " rank " in p for p in problems)
 
 
 def test_dax_query_filters_to_the_parity_weeks_and_boards() -> None:
     query = pp.dax([date(2015, 2, 22), date(2026, 12, 6)])
     assert "TREATAS({DATE(2015, 2, 22), DATE(2026, 12, 6)}, dim_date[full_date])" in query
-    assert 'dim_health_board[board_code] IN {"S08000015", "S08000016"}' in query
+    # A filter argument, as a slicer would apply, not FILTER after grouping.
+    assert 'TREATAS({"S08000015", "S08000016"}, dim_health_board[board_code])' in query
+    assert "FILTER(" not in query
     assert query.count("EVALUATE") == 2
+    # Both result sets carry both ranks, so Scotland's blank ranks are checked too.
+    assert query.count('"Rank by 13w share", [Board rank by 13w share]') == 2
+    assert query.count('"Rank by weekly share", [Board rank by weekly share]') == 2
     assert "ROUND(v * 100, 4)" in query
+
+
+def test_rank_measures_rank_every_board_and_need_exactly_one() -> None:
+    table = mc.parse_model().table("fct_ed_weekly")
+    assert table is not None
+    for name in ("Board rank by 13w share", "Board rank by weekly share"):
+        dax = table.measures[name]
+        assert "ALL(dim_health_board)" in dax, name
+        assert "ALLSELECTED" not in dax, name
+        assert "HASONEVALUE(dim_health_board[board_key])" in dax, name

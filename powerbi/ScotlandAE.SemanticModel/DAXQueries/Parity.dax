@@ -4,39 +4,41 @@
 DEFINE
     VAR ParityWeeks = TREATAS({DATE(2015, 2, 22), DATE(2015, 3, 15), DATE(2015, 5, 17), DATE(2016, 2, 14), DATE(2016, 2, 21), DATE(2021, 1, 3), DATE(2026, 12, 6)}, dim_date[full_date])
 
-// Board level. Grouped by every board so the rank is among all of them,
-// then filtered to the two in the expected table.
+// Board level, grouped by board code and name. The two boards are a
+// filter, as a slicer would be: the ranks must still be among all 14.
 EVALUATE
-    FILTER(
-        SUMMARIZECOLUMNS(
-            dim_health_board[board_code],
-            dim_health_board[board_name],
-            dim_date[full_date],
-            ParityWeeks,
-            "Rank by 13w share", [Board rank by 13w share],
-                "Attendances", [Total attendances],
-                "Share within 4h (%)", VAR v = [Share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
-                "Rolling 4w share (%)", VAR v = [Rolling 4w share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
-                "Rolling 13w share (%)", VAR v = [Rolling 13w share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
-                "YoY change attendances", [YoY change attendances],
-                "YoY change share (points)", VAR v = [YoY change share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
-                "Per 100,000", VAR v = [Attendances per 100,000] RETURN IF(NOT ISBLANK(v), ROUND(v, 4))
-        ),
-        dim_health_board[board_code] IN {"S08000015", "S08000016"}
+    SUMMARIZECOLUMNS(
+        dim_health_board[board_code],
+        dim_health_board[board_name],
+        dim_date[full_date],
+        ParityWeeks,
+        TREATAS({"S08000015", "S08000016"}, dim_health_board[board_code]),
+        "Rank by 13w share", [Board rank by 13w share],
+        "Rank by weekly share", [Board rank by weekly share],
+        "Attendances", [Total attendances],
+        "Share within 4h (%)", VAR v = [Share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
+        "Rolling 4w share (%)", VAR v = [Rolling 4w share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
+        "Rolling 13w share (%)", VAR v = [Rolling 13w share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
+        "YoY change attendances", [YoY change attendances],
+        "YoY change share (points)", VAR v = [YoY change share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
+        "Per 100,000", VAR v = [Attendances per 100,000] RETURN IF(NOT ISBLANK(v), ROUND(v, 4))
     )
     ORDER BY dim_health_board[board_code], dim_date[full_date]
 
-// Scotland: no board in context, so every measure covers all boards.
+// Scotland: no board in context, so every measure covers all boards and
+// both ranks are blank.
 EVALUATE
     SUMMARIZECOLUMNS(
         dim_date[full_date],
         ParityWeeks,
-                "Attendances", [Total attendances],
-                "Share within 4h (%)", VAR v = [Share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
-                "Rolling 4w share (%)", VAR v = [Rolling 4w share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
-                "Rolling 13w share (%)", VAR v = [Rolling 13w share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
-                "YoY change attendances", [YoY change attendances],
-                "YoY change share (points)", VAR v = [YoY change share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
-                "Per 100,000", VAR v = [Attendances per 100,000] RETURN IF(NOT ISBLANK(v), ROUND(v, 4))
+        "Rank by 13w share", [Board rank by 13w share],
+        "Rank by weekly share", [Board rank by weekly share],
+        "Attendances", [Total attendances],
+        "Share within 4h (%)", VAR v = [Share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
+        "Rolling 4w share (%)", VAR v = [Rolling 4w share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
+        "Rolling 13w share (%)", VAR v = [Rolling 13w share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
+        "YoY change attendances", [YoY change attendances],
+        "YoY change share (points)", VAR v = [YoY change share within 4 hours] RETURN IF(NOT ISBLANK(v), ROUND(v * 100, 4)),
+        "Per 100,000", VAR v = [Attendances per 100,000] RETURN IF(NOT ISBLANK(v), ROUND(v, 4))
     )
     ORDER BY dim_date[full_date]

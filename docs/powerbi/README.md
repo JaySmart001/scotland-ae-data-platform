@@ -45,7 +45,8 @@ Every share is a ratio of summed counts, never an average of shares, so it's rig
 | `Attendances prior year`, `Share within 4 hours prior year` | `DATEADD(dim_date[full_date], -364, DAY)`: the same weekday a year earlier ([ADR 0009](../adr/0009-year-on-year-rule.md)), not `SAMEPERIODLASTYEAR` | `mart_trends` lag 52 |
 | `YoY change attendances`, `YoY change share within 4 hours` | Current minus prior year, blank when there's no prior year (share change in percentage points) | `yoy_change_*` |
 | `WoW change ...` | The same, 7 days back | `wow_change_*` |
-| `Board rank by 13w share` | `RANKX` over the boards on the page, highest first, ties share a rank | the Metabase board comparison's ordering |
+| `Board rank by 13w share` | Rank among all 14 boards by 13-week rolling share, highest first, ties sharing a rank. Blank unless exactly one board is in context (see [Board ranks](#board-ranks)) | `rank()` of `mart_trends.rolling_13w_share_within_4_hours` within the week: the Metabase board comparison's ordering |
+| `Board rank by weekly share` | The same, on the week's own share | `mart_trends.rank_by_share_within_4_hours` |
 | `Attendances per 100,000` | Summed attendances over the summed population of the same board-weeks | `mart_rates.attendances_per_100k`, unrounded |
 | `Weekly population` | The boards' summed population, for one week only. Not `Population`, because a measure can't share a name with a column, and `mart_rates` has a `population` column | |
 | `Population estimate caption` | The years used, and the fallback note when a week used the latest available year | the Metabase "Population estimate" card |
@@ -54,6 +55,16 @@ Every share is a ratio of summed counts, never an average of shares, so it's rig
 | `Sources stuck running` | Count of `is_stuck_running` | the pipeline health table |
 
 For Scotland, no board is in context, so the rolling windows and year-on-year comparisons sum every board, and the rate divides by the boards' summed population for that week. Across several weeks, `Attendances per 100,000` is the average weekly rate, since each week's population is counted once per week.
+
+### Board ranks
+
+Both ranks follow `mart_trends`, so a rank in Power BI is the rank the warehouse publishes.
+
+- **Among all 14 boards, always.** They rank over `ALL(dim_health_board)`, not `ALLSELECTED`. `mart_trends` ranks every board in each week, whatever a report shows. With `ALLSELECTED`, a slicer picking three boards would rank them 1 to 3, and Power BI would disagree with the warehouse. The cost is that a filtered page can show ranks like 4, 9 and 12. That's intended: it's each board's place in Scotland. Filters on other tables, such as a site or attendance category slicer, still change the shares being ranked.
+- **On the share as the marts publish it.** The marts round shares to one decimal place, and `rank()` sees ties there: in the week ending 6 December 2026, NHS Borders and NHS Lothian are both 56.6% and both 7th. The measures compare the share in tenths of a percent (`ROUND(DIVIDE(within * 1000, attendances), 0)`), rounding halves up as SQL's `round()` does, so the same boards tie. Computing it from integers keeps an exact half from being rounded the wrong way in floating point.
+- **Blank unless exactly one board is in context** (`HASONEVALUE(dim_health_board[board_key])`). A total row, Scotland, or a card with no board selected shows no rank rather than 1. A card filtered to one board shows that board's rank.
+
+An earlier version ranked over `ALLSELECTED(dim_health_board[board_name])` and checked `ISINSCOPE(board_name)`. In the parity query, which groups by `board_code` as well, every board came out 1st: clearing the filter on `board_name` left the one on `board_code`, so each board was ranked against itself. `ALL` over the whole table clears every board column.
 
 ## Connecting from the VM
 
@@ -151,7 +162,7 @@ DAX runs only inside Power BI, so the measures are checked the way the SQL Serve
    - the week ending 3 January 2021, in ISO year 2020's 53rd week
    - the latest week
 
-   Before writing anything, it compares its date-window sums and prior-year values with `mart_trends` for every board-week, and fails if they differ.
+   Before writing anything, it compares its date-window sums, prior-year values and both board ranks with `mart_trends` for every board-week, and fails if they differ. Scotland's ranks are expected to be blank.
 3. In Power BI's DAX query view, open the `Parity` tab, or paste the `.dax` file into a new tab if the tab doesn't appear, and run it. Its two result tables (boards, then Scotland) should equal the markdown table to 4 decimal places. A difference means a measure is wrong.
 
 `make powerbi-check`, run in CI, checks the model against rules Power BI Desktop enforces when it opens a project, which Microsoft's Tabular Object Model library doesn't. The library parses, validates and writes back a model with a measure named like a column without complaint, and Desktop then refuses to open it. Without a database, the check confirms that:

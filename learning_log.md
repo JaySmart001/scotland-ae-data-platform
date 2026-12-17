@@ -234,3 +234,18 @@ Key questions
 - Why keep the population rule in SQL? It's subtle (each week's own year, falling back to the latest published one), and writing it twice is how two numbers end up disagreeing.
 - Why didn't Microsoft's library catch the name clash? It checks that a model can be represented, not everything the engine will accept. `Model.Validate()` returned no errors for the model Desktop refused.
 - What's still unproven? Opening the project in Power BI Desktop, the DAX itself, a connection from inside the VM, and Fusion shared folders on Windows on Arm. All of them need the VM.
+
+## 2026-12-17: board ranks that match the warehouse (feature/powerbi-semantic-model)
+
+The first time the parity query ran in Power BI, 151 of 161 values matched. The 10 that didn't were the board ranks: every board was 1st in every week. The measure ranked over `ALLSELECTED(dim_health_board[board_name])`, and the query groups by `board_code` as well as `board_name`. Clearing the filter on the name left the filter on the code, so each board was ranked against itself. A query grouped by name alone ranked them 1 to 14 correctly, which confirmed it. A report visual showing only names would have looked fine, and one with the code column added would have quietly shown 1s.
+
+The fix was a decision as much as a bug fix. `ALLSELECTED` re-ranks within whatever's filtered, so three boards picked in a slicer would come out 1, 2 and 3. `mart_trends` ranks every board, every week. I went with `ALL(dim_health_board)`, so a rank in Power BI is always the rank the warehouse publishes, and the guide says so. Clearing the whole table also fixes the original bug, whichever board columns a visual shows. The measures are now blank unless exactly one board is in context, so a total or Scotland row shows nothing instead of a misleading 1.
+
+Checking against the warehouse showed one more gap. `mart_trends` ranks the share rounded to one decimal place, and there are 286 tied groups in the data, NHS Borders and NHS Lothian at 56.6% in the latest week among them. Ranking the unrounded share would have broken those ties in a way the warehouse doesn't. So both ranks compare the share in tenths of a percent, computed from integers so an exact half can't round the wrong way in floating point. I added `Board rank by weekly share`, which is `mart_trends.rank_by_share_within_4_hours` itself, so the parity tool can check both ranks against the warehouse on all 8,624 board-weeks, not only against my own Python.
+
+Key questions
+
+- Why `ALL` and not `ALLSELECTED`? `ALL` matches `mart_trends`, which ranks all 14 boards. A filtered page shows each board's place in Scotland, not its place among the boards on screen.
+- Why does the parity query filter boards inside `SUMMARIZECOLUMNS` now? A filter argument behaves like a slicer, so the query fails if a rank re-ranks within a filter. The old `FILTER` around the result couldn't catch that.
+- Why round before ranking? The marts publish shares to one decimal place and rank those. Ranking unrounded shares splits ties the warehouse keeps.
+- Why `HASONEVALUE` on the key rather than `ISINSCOPE` on the name? It works whichever board column a visual groups by, and on a card filtered to one board.

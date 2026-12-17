@@ -15,10 +15,14 @@ The definitions follow the DAX, not the SQL: rolling windows are the
 28 or 91 days up to the week, blank unless every week in them has data;
 the prior year is the week 364 days earlier; Scotland is the sum of the
 boards, and its rate divides by the boards' summed population that week.
-Before printing anything, every board-week's rolling sums and prior-year
-attendances are compared with mart_trends, which computes them with row
-windows. If the two definitions ever disagree (a missing week would do
-it), this fails instead of producing expected values nobody can trust.
+Board ranks are among all 14 boards, on the share in tenths of a percent
+as the marts publish it, so ties match the warehouse.
+
+Before printing anything, every board-week's rolling sums, prior-year
+attendances and both ranks are compared with mart_trends, which computes
+them with row windows and rank(). If the two definitions ever disagree (a
+missing week would do it), this fails instead of producing expected
+values nobody can trust.
 
 --dax writes the matching DAX query, which DAX query view in Power BI
 Desktop runs against the imported model. Its rows should equal the
@@ -60,6 +64,7 @@ class Expected:
     yoy_change_share_points: Decimal | None
     per_100k: Decimal | None
     rank_13w: int | None
+    rank_weekly: int | None
 
 
 def percent(numerator: int, denominator: int) -> Decimal | None:
@@ -91,7 +96,8 @@ def expected_for(
     series: dict[date, Week],
     population: dict[date, tuple[int, int]],
     week: date,
-    rank: int | None,
+    rank_13w: int | None,
+    rank_weekly: int | None,
 ) -> Expected:
     current = series[week]
     prior = series.get(week - timedelta(days=364))
@@ -113,7 +119,8 @@ def expected_for(
         yoy_change_attendances=current.attendances - prior.attendances if prior else None,
         yoy_change_share_points=points,
         per_100k=rate,
-        rank_13w=rank,
+        rank_13w=rank_13w,
+        rank_weekly=rank_weekly,
     )
 
 
@@ -126,21 +133,37 @@ def choose_weeks(weeks: Sequence[date]) -> list[date]:
     return sorted(picks)
 
 
-def ranks(board_series: dict[str, dict[date, Week]], week: date) -> dict[str, int]:
-    """RANKX(..., DESC, SKIP) on the unrounded 13-week share; boards without one get no rank."""
+def tenths(w: Week) -> int:
+    """The share in tenths of a percent, rounded half up: the marts' round(100.0 * n / d, 1)."""
+    return int(
+        (Decimal(w.within_4_hours) * 1000 / Decimal(w.attendances)).quantize(Decimal(1), ROUND_HALF_UP)
+    )
+
+
+def ranks(board_series: dict[str, dict[date, Week]], week: date, weeks: int) -> dict[str, int]:
+    """RANKX(ALL(dim_health_board), ..., DESC, SKIP) on the share over `weeks` weeks, in tenths
+    of a percent. Every board is ranked, whatever is filtered; boards without a share get none."""
     shares = {}
     for board, series in board_series.items():
-        window = rolling(series, week, 13)
+        window = rolling(series, week, weeks)
         if window and window.attendances:
-            shares[board] = Decimal(window.within_4_hours) / Decimal(window.attendances)
+            shares[board] = tenths(window)
     return {b: 1 + sum(1 for other in shares.values() if other > s) for b, s in shares.items()}
 
 
 def cross_check(board_series: dict[str, dict[date, Week]], trends: list[tuple[Any, ...]]) -> list[str]:
     """Date windows here against mart_trends' row windows, for every board-week."""
     problems = []
-    for code, week, r4_att, r4_within, r13_att, r13_within, prior_att in trends:
+    rank_cache: dict[tuple[date, int], dict[str, int]] = {}
+    for code, week, r4_att, r4_within, r13_att, r13_within, prior_att, rank_weekly, rank_13w in trends:
         series = board_series[code]
+        for weeks, theirs in ((1, rank_weekly), (13, rank_13w)):
+            if (week, weeks) not in rank_cache:
+                rank_cache[(week, weeks)] = ranks(board_series, week, weeks)
+            my_rank = rank_cache[(week, weeks)].get(code)
+            if my_rank != theirs:
+                label = "weekly" if weeks == 1 else f"{weeks}w"
+                problems.append(f"{code} {week}: {label} rank {my_rank} here, {theirs} in mart_trends")
         for weeks, att, within in ((4, r4_att, r4_within), (13, r13_att, r13_within)):
             window = rolling(series, week, weeks)
             mine = (window.attendances, window.within_4_hours) if window else (None, None)
@@ -178,13 +201,21 @@ def compute(
     problems = cross_check(board_series, trends)
     rows = []
     for week in choose_weeks(list(scotland)):
-        week_ranks = ranks(board_series, week)
+        ranks_13w, ranks_weekly = ranks(board_series, week, 13), ranks(board_series, week, 1)
         for code in BOARDS:
             if week in board_series.get(code, {}):
                 rows.append(
-                    expected_for(code, board_series[code], board_population[code], week, week_ranks.get(code))
+                    expected_for(
+                        code,
+                        board_series[code],
+                        board_population[code],
+                        week,
+                        ranks_13w.get(code),
+                        ranks_weekly.get(code),
+                    )
                 )
-        rows.append(expected_for(SCOTLAND, scotland, scotland_population, week, None))
+        # No single board in context, so both ranks are blank.
+        rows.append(expected_for(SCOTLAND, scotland, scotland_population, week, None, None))
     return rows, names, problems
 
 
@@ -196,9 +227,9 @@ def markdown(rows: list[Expected], names: dict[str, str]) -> str:
     header = (
         "| Level | Week ending | Attendances | Share within 4h (%) | Rolling 4w share (%) "
         "| Rolling 13w share (%) | YoY change attendances | YoY change share (points) "
-        "| Per 100,000 | Rank by 13w share |"
+        "| Per 100,000 | Rank by 13w share | Rank by weekly share |"
     )
-    lines = [header, "|" + "---|" * 10]
+    lines = [header, "|" + "---|" * 11]
     for r in sorted(rows, key=lambda r: (r.level == SCOTLAND, r.level, r.week_ending)):
         label = names.get(r.level, r.level)
         values = [
@@ -212,6 +243,7 @@ def markdown(rows: list[Expected], names: dict[str, str]) -> str:
             r.yoy_change_share_points,
             r.per_100k,
             r.rank_13w,
+            r.rank_weekly,
         ]
         lines.append("| " + " | ".join(show(v) for v in values) + " |")
     return "\n".join(lines) + "\n"
@@ -222,6 +254,8 @@ def _rounded(name: str, measure: str, scale: str = "") -> str:
 
 
 MEASURES = [
+    '"Rank by 13w share", [Board rank by 13w share]',
+    '"Rank by weekly share", [Board rank by weekly share]',
     '"Attendances", [Total attendances]',
     _rounded("Share within 4h (%)", "Share within 4 hours", " * 100"),
     _rounded("Rolling 4w share (%)", "Rolling 4w share within 4 hours", " * 100"),
@@ -235,35 +269,33 @@ MEASURES = [
 def dax(weeks: list[date]) -> str:
     dates = ", ".join(f"DATE({d.year}, {d.month}, {d.day})" for d in weeks)
     boards = ", ".join(f'"{b}"' for b in BOARDS)
-    measures = ",\n                ".join(MEASURES)
+    measures = ",\n        ".join(MEASURES)
     return f"""// Expected results: docs/powerbi/parity_expected.md, written by `make powerbi-parity`
 // from the same SQL Server data at the same time as this query.
 // Run after a refresh; every value should match to 4 decimal places.
 DEFINE
     VAR ParityWeeks = TREATAS({{{dates}}}, dim_date[full_date])
 
-// Board level. Grouped by every board so the rank is among all of them,
-// then filtered to the two in the expected table.
+// Board level, grouped by board code and name. The two boards are a
+// filter, as a slicer would be: the ranks must still be among all 14.
 EVALUATE
-    FILTER(
-        SUMMARIZECOLUMNS(
-            dim_health_board[board_code],
-            dim_health_board[board_name],
-            dim_date[full_date],
-            ParityWeeks,
-            "Rank by 13w share", [Board rank by 13w share],
-                {measures}
-        ),
-        dim_health_board[board_code] IN {{{boards}}}
+    SUMMARIZECOLUMNS(
+        dim_health_board[board_code],
+        dim_health_board[board_name],
+        dim_date[full_date],
+        ParityWeeks,
+        TREATAS({{{boards}}}, dim_health_board[board_code]),
+        {measures}
     )
     ORDER BY dim_health_board[board_code], dim_date[full_date]
 
-// Scotland: no board in context, so every measure covers all boards.
+// Scotland: no board in context, so every measure covers all boards and
+// both ranks are blank.
 EVALUATE
     SUMMARIZECOLUMNS(
         dim_date[full_date],
         ParityWeeks,
-                {measures}
+        {measures}
     )
     ORDER BY dim_date[full_date]
 """
@@ -278,7 +310,13 @@ def fetch(cur: Any) -> tuple[list[Any], list[Any], list[Any]]:
     rates = [tuple(r) for r in cur.fetchall()]
     cur.execute(
         "select board_code, week_ending, rolling_4w_attendances, rolling_4w_within_4_hours, "
-        "rolling_13w_attendances, rolling_13w_within_4_hours, attendances_prior_year from marts.mart_trends"
+        "rolling_13w_attendances, rolling_13w_within_4_hours, attendances_prior_year, "
+        "rank_by_share_within_4_hours, "
+        # The order the board comparison page shows: rolling_13w_share_within_4_hours, ranked.
+        # A whole week is null together until 13 weeks exist, so nulls never interleave.
+        "case when rolling_13w_share_within_4_hours is not null then rank() over ("
+        "partition by week_ending order by rolling_13w_share_within_4_hours desc) end "
+        "from marts.mart_trends"
     )
     trends = [tuple(r) for r in cur.fetchall()]
     return weekly, rates, trends
@@ -305,7 +343,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"FAIL {line}")
     if problems:
         return 1
-    print(f"date windows agree with mart_trends on all {len(trends)} board-weeks")
+    print(f"date windows and ranks agree with mart_trends on all {len(trends)} board-weeks")
     table = markdown(rows, names)
     weeks = sorted({r.week_ending for r in rows})
     print(table, end="")

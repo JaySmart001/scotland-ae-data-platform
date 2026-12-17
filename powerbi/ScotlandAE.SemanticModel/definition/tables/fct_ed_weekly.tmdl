@@ -158,16 +158,37 @@ table fct_ed_weekly
 		formatString: +0.0%;-0.0%;0.0%
 		displayFolder: Week on week
 
-	/// Rank among the boards on the page by 13-week rolling share, highest
-	/// first, ties sharing a rank. Ranked on 13 weeks rather than one,
-	/// since a single week is noisy for a small board.
+	/// Rank among all 14 boards by 13-week rolling share, highest first,
+	/// ties sharing a rank, as mart_trends' rolling_13w_share_within_4_hours
+	/// orders them. ALL, not ALLSELECTED, so a board slicer never re-ranks.
+	/// The share is compared in tenths of a percent, the precision the marts
+	/// publish, so boards tied there tie here. Blank unless exactly one
+	/// board is in context: a total or Scotland has no rank.
 	measure 'Board rank by 13w share' =
 			IF(
-				ISINSCOPE(dim_health_board[board_name])
+				HASONEVALUE(dim_health_board[board_key])
 					&& NOT ISBLANK([Rolling 13w share within 4 hours]),
 				RANKX(
-					ALLSELECTED(dim_health_board[board_name]),
-					[Rolling 13w share within 4 hours],
+					ALL(dim_health_board),
+					ROUND(DIVIDE([Rolling 13w within 4 hours] * 1000, [Rolling 13w attendances]), 0),
+					,
+					DESC,
+					SKIP
+				)
+			)
+		formatString: 0
+		displayFolder: Board comparison
+
+	/// Rank among all 14 boards by the week's own share, highest first, ties
+	/// sharing a rank: mart_trends' rank_by_share_within_4_hours. Same rules
+	/// as the 13-week rank.
+	measure 'Board rank by weekly share' =
+			IF(
+				HASONEVALUE(dim_health_board[board_key])
+					&& NOT ISBLANK([Share within 4 hours]),
+				RANKX(
+					ALL(dim_health_board),
+					ROUND(DIVIDE([Within 4 hours] * 1000, [Total attendances]), 0),
 					,
 					DESC,
 					SKIP
