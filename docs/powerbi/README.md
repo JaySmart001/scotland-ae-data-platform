@@ -71,6 +71,14 @@ While this is on, the Mac's own tools reach SQL Server on that address rather th
    ```
 
    Pick the interface whose subnet matches the VM's own address (`ipconfig` in Windows). With Parallels' shared network that's typically `10.211.55.2` on `bridge100`, but read it rather than assume it.
+
+   With VMware Fusion, a VM on NAT ("Share with my Mac") is on Fusion's `vmnet8` network, which macOS shows as one of the `bridge10x` interfaces, not as `vmnet8`. Fusion's subnets are in its networking file:
+
+   ```sh
+   grep -E 'VNET_(1|8)_HOSTONLY_SUBNET' "/Library/Preferences/VMware Fusion/networking"
+   ```
+
+   `VNET_8` is NAT and `VNET_1` is host-only. The Mac's address is the `inet` on the `bridge10x` interface in the `VNET_8` subnet, ending in `.1`. On the Mac this was written on, NAT was `172.16.27.0` and the Mac was `172.16.27.1` on `bridge101`, while `bridge100` carried host-only. Windows' default gateway on that network is Fusion's NAT device, not the Mac, so don't use the gateway address.
 3. In `.env`, set `SQLSERVER_BIND_ADDRESS=<that address>`, then run `make sqlserver` (or `make sqlserver-up` if SQL Server already has data).
 4. Check where it's listening:
 
@@ -104,8 +112,27 @@ While this is on, the Mac's own tools reach SQL Server on that address rather th
    ```
 
    The connection stays encrypted, but Power BI no longer verifies the server, the same trade-off as `TrustServerCertificate=yes` in [ADR 0013](../adr/0013-sqlserver-second-dbt-target.md). It's acceptable for a container on the same Mac and wrong for a production server. Don't use Power BI's "connect without encryption" fallback instead.
-5. Get the project into the VM (clone the repository, or use a folder shared from the Mac) and open `powerbi/ScotlandAE.pbip`. Then **Refresh**. When asked for credentials for `scotland-ae-sqlserver;scotland_ae`, choose **Database**, user `reporter`, and the `SQLSERVER_REPORTER_PASSWORD` from the Mac's `.env`. Power BI keeps it in its own credential store, never in the project files.
-6. Save. Power BI Desktop adds its own files (lineage tags, diagram layout, `.pbi/` settings). Check `git status` before committing: the data cache must not appear.
+5. Open `ScotlandAE.pbip` from the shared `powerbi` folder (see [Getting the project into Windows](#getting-the-project-into-windows)). Then **Refresh**. When asked for credentials for `scotland-ae-sqlserver;scotland_ae`, choose **Database**, user `reporter`, and the `SQLSERVER_REPORTER_PASSWORD` from the Mac's `.env`. Power BI keeps it in its own credential store, never in the project files.
+6. Save. Power BI Desktop adds its own files (lineage tags, diagram layout, `.pbi/` settings). Check `git status` on the Mac before committing: the data cache must not appear.
+
+### Getting the project into Windows
+
+Power BI Desktop saves a project in place, so Windows should open the repository's own `powerbi/` folder rather than a copy. Share only that folder, not the whole repository, so `.env` and its passwords stay on the Mac.
+
+With VMware Fusion:
+
+1. Install VMware Tools in Windows if it isn't already: **Virtual Machine > Install VMware Tools**, then run the installer from the mounted disc and restart.
+2. With the VM selected in the Virtual Machine Library, open **Settings > Sharing** and tick **Enable Shared Folders**.
+3. Click **+**, choose the repository's `powerbi` folder, and set **Permissions** to **Read & Write**.
+4. In Windows, the folder is under `\\vmware-host\Shared Folders\powerbi`, and Fusion also adds a **VMware Shared Folders** shortcut. Open `\\vmware-host\Shared Folders\powerbi\ScotlandAE.pbip` from there. If Power BI won't save to a network path, map it to a drive letter first with `net use Z: "\\vmware-host\Shared Folders"` and open `Z:\powerbi\ScotlandAE.pbip`.
+
+Fusion's shared folders may not work in a Windows on Arm VM. A VMware community answer from June 2025, about Fusion 13.6.3, said folder sharing still didn't work for Windows on Arm guests. Fusion 26.5 ships VMware Tools for Windows on Arm, but whether it includes shared folders hasn't been checked. If `\\vmware-host` doesn't appear, use git instead:
+
+1. Install Git for Windows (it has an Arm64 build) and clone the repository in Windows, for example to `C:\src\scotland-ae-data-platform`.
+2. Check out the branch being worked on, open `powerbi\ScotlandAE.pbip` from the clone, and save in Desktop as usual.
+3. Commit and push from Windows (`git status` first: the data cache must not appear), then pull on the Mac.
+
+Turning on macOS File Sharing (SMB) for Windows to map the folder would also work, but macOS File Sharing listens on every network interface, including Wi-Fi, which is what `SQLSERVER_BIND_ADDRESS` is careful to avoid.
 
 ### Switching it off
 
@@ -161,4 +188,5 @@ Then: run the parity query, take a screenshot of each page for the README, and c
 ## Not verified yet
 
 - Opening the project in Power BI Desktop. The TMDL was parsed and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), and the report files validate against Microsoft's published JSON schemas. The DAX itself is only parsed when Power BI loads the model.
-- Docker Desktop publishing the port on a VM network address. It does on `127.0.0.1`, and Compose renders the opt-in binding correctly, but no VM was running when this was written.
+- A connection from Windows to SQL Server. On the Mac side, Docker Desktop publishes on a VM network address: a throwaway container published on `172.16.27.1` (Fusion's NAT network, `bridge101`) answered there and refused connections on `127.0.0.1` and on the Wi-Fi address, and `make sqlserver-up`'s check accepted that address. Nothing has connected from inside the VM yet.
+- Fusion shared folders in a Windows on Arm VM (see [Getting the project into Windows](#getting-the-project-into-windows)).

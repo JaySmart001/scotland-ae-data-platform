@@ -222,10 +222,12 @@ What surprised me was how much I could check without Windows. Microsoft's Tabula
 
 Proving `reporter`'s limits also turned up something I'd forgotten: the staging models are views, so my first version of the check said there was nothing in `staging`. And a view in `marts` would be its own leak. Every schema is owned by `dbo`, so ownership chaining would let `reporter` read through a view into `raw`. The check now fails on any view in `marts`. Widening the grants on purpose made it report every leak.
 
+Getting ready for the VM, which is VMware Fusion on NAT, I found Fusion's NAT network doesn't show up on the Mac as `vmnet8`. It's `bridge101`, with the Mac at `.1` in the subnet Fusion's networking file lists for `VNET_8`, so the existing interface rule already covered it. A throwaway container published on that address answered there and refused on `127.0.0.1` and on Wi-Fi, which takes the Mac side of the binding off the unproven list. I planned to give Windows the repository through a Fusion shared folder, but a VMware community answer from 2025 said they didn't work in Windows on Arm guests, so the guide shares only `powerbi/` (keeping `.env` on the Mac) and falls back to cloning in Windows. Two small fixes came along: `.env.example` had an unquoted `A&E` that broke `. ./.env` in a shell, now quoted and tested, and the spec said CI ran SQL Server as a service container when it uses Compose.
+
 Key questions
 
 - Why not just bind to `0.0.0.0` with strong passwords? Then anyone on the same network can try them. A VM network only reaches this Mac and its VMs.
 - Why join the facts to `dim_date` on the date rather than `date_key`? Power BI's time intelligence functions work on the marked date table's date column, and filtering that column clears other date filters, which is what a rolling window needs.
 - Why do rolling measures count weeks rather than trust the 28 days? `mart_trends` returns null until a window is full, so the measure does the same: blank unless all 4 (or 13) weeks have data.
 - Why keep the population rule in SQL? It's subtle (each week's own year, falling back to the latest published one), and writing it twice is how two numbers end up disagreeing.
-- What's still unproven? Opening the project in Power BI Desktop, the DAX itself, and Docker publishing on the VM's address. All three need the VM.
+- What's still unproven? Opening the project in Power BI Desktop, the DAX itself, a connection from inside the VM, and Fusion shared folders on Windows on Arm. All of them need the VM.

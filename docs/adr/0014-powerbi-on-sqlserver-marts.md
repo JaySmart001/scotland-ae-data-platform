@@ -24,6 +24,10 @@ Checked before deciding:
 
 The trade-off of the opt-in: anything in the VM can reach port 1433, and so can the `sa`, `loader` and `transformer` logins, not only `reporter`. They're protected by their random passwords, and only `reporter`'s password goes into the VM. Nothing outside the Mac and its VMs can reach the port. While it's on, the Mac's own tools reach SQL Server on that address rather than `localhost`. dbt, the copy and the checks connect over Docker's network and are unaffected. Switching back is `SQLSERVER_BIND_ADDRESS=127.0.0.1` and `make sqlserver-up`.
 
+With VMware Fusion on NAT, the VM's network is Fusion's `vmnet8`, which macOS shows as a `bridge10x` interface, so the same rule covers it. On the Mac this was built on, a throwaway container published on Fusion's NAT address (`172.16.27.1` on `bridge101`) answered there and refused connections on `127.0.0.1` and on the Wi-Fi address.
+
+**Project files: only `powerbi/` is shared with the VM.** Power BI Desktop saves a project in place, so Windows opens the repository's own `powerbi/` folder through a hypervisor shared folder, rather than a copy. Only that folder is shared, so `.env` and its passwords stay on the Mac. Fusion's shared folders may not work in a Windows on Arm guest, so cloning the repository in Windows and pushing from there is the documented fallback.
+
 In Windows, a hosts-file entry maps `scotland-ae-sqlserver` to that address, and the model's server parameter uses the name, so no IP address is committed.
 
 **Certificate: `PBI_SQL_TRUSTED_SERVERS=scotland-ae-sqlserver`.** It's the same trade-off as `TrustServerCertificate=yes` in ADR 0013: still encrypted, but the server isn't verified. That's acceptable for a container on the same Mac. A production server presents a certificate from a trusted authority and needs neither. Power BI's fallback of connecting without encryption isn't used.
@@ -59,6 +63,10 @@ Both run in CI after `make sqlserver`.
 **Binding to `0.0.0.0`.** The simplest way for the VM to connect. Rejected because it also publishes SQL Server to the local network, protected only by passwords.
 
 **A second, VM-only port alongside loopback.** It would keep `localhost` working on the Mac while the VM is connected, but it needs a Compose override file and a second variable. Since every tool that matters connects over Docker's network, it wasn't worth it.
+
+**Sharing the repository with macOS File Sharing (SMB).** Windows could map the folder with no hypervisor support, but macOS File Sharing listens on every interface, including Wi-Fi, which is the exposure the bind-address check exists to prevent.
+
+**Sharing the whole repository with the VM.** Simpler to set up, but it puts `.env`, with every password, inside the VM, when Windows only needs `reporter`'s.
 
 **Building the model by clicking in Desktop, then committing what it saves.** It would avoid hand-writing TMDL, but the model couldn't be reviewed before it existed, and its measures would have no written specification to check against.
 

@@ -411,7 +411,7 @@ Three items first planned for Version 2 shipped in Version 1: the testcontainers
 
 #### 2.1 SQL Server as a second dbt target
 
-The same dbt project runs against SQL Server through dbt-sqlserver, as well as Postgres. Locally, SQL Server 2022 runs in a container behind a Compose profile, so a plain `make up` doesn't start it. The image is x86-64 only, so on Apple Silicon it runs under Docker Desktop's Rosetta emulation. In CI it runs as a service container on the Ubuntu runner.
+The same dbt project runs against SQL Server through dbt-sqlserver, as well as Postgres. Locally, SQL Server 2022 runs in a container behind a Compose profile, so a plain `make up` doesn't start it. The image is x86-64 only, so on Apple Silicon it runs under Docker Desktop's Rosetta emulation. In CI it starts through the same Compose profile and `make sqlserver` as locally, on the Ubuntu runner, rather than as a GitHub Actions service container ([ADR 0013](adr/0013-sqlserver-second-dbt-target.md)).
 
 - [x] SQL Server 2022 container behind a Compose profile, with an init step that creates the schemas and the `loader`, `transformer` and `reporter` logins with the same permissions as in Postgres (`infra/sqlserver/`)
 - [x] Raw data in SQL Server, either through a documented copy step from Postgres `raw` and `audit` or by porting the loader (`MERGE` in place of `ON CONFLICT`), decided in an ADR. Copy step (`tools/sqlserver_copy.py`), [ADR 0013](adr/0013-sqlserver-second-dbt-target.md); porting the loader is a follow-up
