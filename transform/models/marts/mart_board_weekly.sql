@@ -17,7 +17,7 @@ with weekly as (
     from {{ ref('fct_ed_weekly') }} as f
     inner join {{ ref('dim_date') }} as d on f.date_key = d.date_key
     inner join {{ ref('dim_health_board') }} as b on f.board_key = b.board_key
-    group by 1, 2, 3, 4
+    group by b.board_key, b.board_code, b.board_name, d.full_date
 )
 
 select

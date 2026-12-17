@@ -12,6 +12,13 @@ clean-targets: ["target", "dbt_packages"]
 
 require-dbt-version: ">=1.12.0,<1.13.0"
 
+# Look in this project before dbt_expectations, so the SQL Server
+# version of expression_is_true in macros/ is used on that target.
+# Postgres has no override here and keeps the package's own SQL.
+dispatch:
+  - macro_namespace: dbt_expectations
+    search_order: ["scotland_ae", "dbt_expectations"]
+
 vars:
   # Safety net for fct_ed_weekly's incremental filter: reprocess the
   # last 8 weeks every run, so a late PHS revision outside that window

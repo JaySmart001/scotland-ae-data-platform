@@ -222,7 +222,7 @@ Defined in `.github/workflows/ci.yml`.
 2. Run ruff, mypy and sqlfluff on non-dbt SQL only at this point - `transform/`'s own SQL needs step 5 to have run first.
 3. Run pytest unit tests (`testcontainers` starts its own throwaway Postgres via the runner's Docker daemon for the integration tests - unrelated to the warehouse Postgres step 4 starts).
 4. Start the warehouse Postgres with `docker compose up -d postgres` (schemas, roles and grants come from `infra/postgres/init/`, exactly as `make up` does locally).
-5. Run the real ingest CLI against a local fixture HTTP server (`ingestion/tests/fixture_server.py`, `make ingest-fixtures`) standing in for the live CKAN API - proves the actual CLI entry point and retry/session stack work, not just the functions pytest calls directly, without depending on opendata.nhs.scot being reachable when CI runs. Then `make dbt-build` (through the real dbt container, the same path `make run` uses). Leave dbt source freshness out of CI: `dbt build` never runs source freshness checks on its own (that's the separate `dbt source freshness` command), so there is nothing to specially exclude.
+5. Run the real ingest CLI against a local fixture HTTP server (`ingestion/tests/fixture_server.py`, `make ingest-fixtures`) standing in for the live CKAN API. The fixtures (`ingestion/tests/fixtures/ci/`, built from a live landing zone by `build_ci_fixtures.py`) are real PHS rows for two boards and three sites over 70 weeks, so rolling 4- and 13-week figures, year-on-year, the 53-week ISO year 2020 and both attendance categories all have values in CI, plus the duplicate-key and bad-date rows that exercise quarantine. This proves the actual CLI entry point and retry/session stack work, not just the functions pytest calls directly, without depending on opendata.nhs.scot being reachable when CI runs. Then `make dbt-build` (through the real dbt container, the same path `make run` uses). Leave dbt source freshness out of CI: `dbt build` never runs source freshness checks on its own (that's the separate `dbt source freshness` command), so there is nothing to specially exclude.
 6. Run `make lint-sql` (sqlfluff with the dbt templater - see [ADR 0010](adr/0010-sqlfluff-dbt-templater.md)) now that Postgres is up and `dbt deps` has run.
 7. Publish the generated dbt docs as a build artifact (always) and to GitHub Pages on the main branch (once Pages is switched on for the repository under Settings -> Pages -> Source: GitHub Actions - a one-time manual step the workflow can't make for itself).
 
@@ -312,6 +312,7 @@ scotland-ae-data-platform/
   .github/workflows/ci.yml
   infra/
     postgres/init/            # schemas, roles, grants (SQL)
+    sqlserver/                # the same for the SQL Server dbt target
   ingestion/
     ae_pipeline/
       config.py
@@ -339,6 +340,7 @@ scotland-ae-data-platform/
   orchestration/
     dagster_project/          # assets, schedules, sensors
   dashboards/                 # exported Metabase definitions
+  tools/                      # SQL Server copy step, cross-target checksums
   docs/
     adr/
     architecture.md
@@ -411,11 +413,11 @@ Three items first planned for Version 2 shipped in Version 1: the testcontainers
 
 The same dbt project runs against SQL Server through dbt-sqlserver, as well as Postgres. Locally, SQL Server 2022 runs in a container behind a Compose profile, so a plain `make up` doesn't start it. The image is x86-64 only, so on Apple Silicon it runs under Docker Desktop's Rosetta emulation. In CI it runs as a service container on the Ubuntu runner.
 
-- [ ] SQL Server 2022 container behind a Compose profile, with an init step that creates the schemas and the `loader`, `transformer` and `reporter` logins with the same permissions as in Postgres
-- [ ] Raw data in SQL Server, either through a documented copy step from Postgres `raw` and `audit` or by porting the loader (`MERGE` in place of `ON CONFLICT`), decided in an ADR
-- [ ] Every dbt model and test passes on both targets, with non-portable SQL replaced by dbt cross-database macros or adapter dispatch
-- [ ] CI builds and tests the dbt project against both targets
-- [ ] The README's production translation table shows the dbt layer as proven on SQL Server, and lists the differences found
+- [x] SQL Server 2022 container behind a Compose profile, with an init step that creates the schemas and the `loader`, `transformer` and `reporter` logins with the same permissions as in Postgres (`infra/sqlserver/`)
+- [x] Raw data in SQL Server, either through a documented copy step from Postgres `raw` and `audit` or by porting the loader (`MERGE` in place of `ON CONFLICT`), decided in an ADR. Copy step (`tools/sqlserver_copy.py`), [ADR 0013](adr/0013-sqlserver-second-dbt-target.md); porting the loader is a follow-up
+- [x] Every dbt model and test passes on both targets, with non-portable SQL replaced by dbt cross-database macros or adapter dispatch (`transform/macros/cross_db.sql`). Postgres results were checksummed before and after the change and are identical
+- [x] CI builds and tests the dbt project against both targets, and fails if any staging or mart table differs between them (`tools/target_checksums.py`)
+- [x] The README's production translation table shows the dbt layer as proven on SQL Server, and lists the differences found (in ADR 0013)
 
 #### 2.2 Incident write-ups
 

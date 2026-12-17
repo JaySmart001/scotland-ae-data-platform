@@ -39,6 +39,10 @@ dependencies = [
     "dagster-webserver==1.13.34",
     "dagster-postgres==0.29.34",
     "dagster-dbt==0.29.34",
+    # The second dbt target (ADR 0013). The pyodbc extra, because ODBC
+    # Driver 18 is what the image installs and what SQL Server teams use.
+    # Exact-pinned for the same reason as dbt-postgres above.
+    "dbt-sqlserver[pyodbc]==1.12.3",
 ]
 
 [dependency-groups]
@@ -78,8 +82,13 @@ exclude = ["transform/dbt_packages/"]
 module = "duckdb.*"
 ignore_missing_imports = true
 
+# pyodbc's wheels don't ship type information.
+[[tool.mypy.overrides]]
+module = "pyodbc"
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
-testpaths = ["ingestion/tests"]
+testpaths = ["ingestion/tests", "tools/tests"]
 
 [tool.coverage.run]
 source = ["ingestion/ae_pipeline"]

@@ -112,6 +112,14 @@ models:
       - name: week_ending
         data_tests:
           - not_null
+      - name: share_within_4_hours
+        data_tests:
+          # A share is a percentage of attendances, so outside 0-100 means
+          # the counts behind it are inconsistent.
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -142,6 +150,18 @@ models:
       - name: rank_by_share_within_4_hours
         data_tests:
           - not_null
+      - name: rolling_4w_share_within_4_hours
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: rolling_13w_share_within_4_hours
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100
       - name: prior_year_week_ending
         description: >
           lag(week_ending, 52) - the same lookback the year-on-year
@@ -181,6 +201,11 @@ models:
       - name: used_fallback_population_year
         data_tests:
           - not_null
+      - name: attendances_per_100k
+        data_tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

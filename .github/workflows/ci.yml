@@ -54,6 +54,11 @@ env:
   METABASE_POSTGRES_USER: metabase
   METABASE_POSTGRES_PASSWORD: unused-container-never-starts-in-ci
   CKAN_BASE_URL: https://www.opendata.nhs.scot
+  # SQL Server, the second dbt target (ADR 0013). Its passwords are
+  # generated per run in the job itself, below. TrustServerCertificate
+  # only because the container has a self-signed certificate.
+  SQLSERVER_DB: scotland_ae
+  SQLSERVER_TRUST_SERVER_CERTIFICATE: "yes"
 
 jobs:
   build:
@@ -168,6 +173,26 @@ jobs:
       # on the host venv, not the container (see ADR 0010 and the
       # comment on lint-sql in the Makefile).
       - run: make lint-sql
+
+      # 6b. The same dbt project on SQL Server (ADR 0013), through the
+      # same make target as locally: start SQL Server with the compose
+      # profile, copy raw and audit across, dbt build --target sqlserver,
+      # then compare checksums of every staging and mart table on both
+      # targets and fail on any difference. The passwords only protect a
+      # container that lives for this run, so they're generated here
+      # rather than stored as secrets. The -Aa1 suffix guarantees SQL
+      # Server's complexity policy (see the env target in the Makefile).
+      - name: Generate throwaway SQL Server passwords
+        run: |
+          for name in SQLSERVER_SA_PASSWORD SQLSERVER_LOADER_PASSWORD SQLSERVER_TRANSFORMER_PASSWORD SQLSERVER_REPORTER_PASSWORD; do
+            value="$(openssl rand -hex 16)-Aa1"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - run: make sqlserver
+      - name: Show SQL Server logs if it failed
+        if: failure()
+        run: docker compose --profile sqlserver logs sqlserver sqlserver-init
 
       # 7. Confirm the Dagster code location actually loads. Needs
       # transform/target/manifest.json, which step 5's make dbt-build

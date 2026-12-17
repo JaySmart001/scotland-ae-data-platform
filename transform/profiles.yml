@@ -13,3 +13,19 @@ scotland_ae:
       dbname: "{{ env_var('POSTGRES_DB', 'scotland_ae') }}"
       schema: staging
       threads: 4
+    # The same project on SQL Server (ADR 0013): `make dbt-build-sqlserver`.
+    # Still transformer only. Defaults are empty, not missing, so a Postgres
+    # build never needs these set.
+    sqlserver:
+      type: sqlserver
+      driver: "ODBC Driver 18 for SQL Server"
+      server: "{{ env_var('SQLSERVER_HOST', 'localhost') }}"
+      port: "{{ env_var('SQLSERVER_PORT', '1433') | as_number }}"
+      database: "{{ env_var('SQLSERVER_DB', 'scotland_ae') }}"
+      schema: staging
+      authentication: sql
+      user: transformer
+      password: "{{ env_var('SQLSERVER_TRANSFORMER_PASSWORD', '') }}"
+      encrypt: true
+      trust_cert: "{{ (env_var('SQLSERVER_TRUST_SERVER_CERTIFICATE', 'no') == 'yes') | as_bool }}"
+      threads: 4

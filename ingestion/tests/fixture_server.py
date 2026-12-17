@@ -35,79 +35,15 @@ RESOURCE_ID_TO_SOURCE = {
     "27a72cc8-d6d8-430c-8b4f-3109a9ceadb1": "population",
 }
 
-# Built in code, not read from ingestion/tests/fixtures/ - those files
-# are each crafted narrow, for one specific pytest unit test (missing a
-# column deliberately, for example), and are missing fields this
-# project's pydantic models require. These three are small but complete
-# records, built to be internally consistent with each other and with
-# ae_weekly_sample.csv (same site codes, same board code), so the three
-# dbt relationships tests from fct_ed_weekly to dim_site/dim_health_board
-# and from fct_board_population to dim_health_board all have something
-# real to join to - not just "does ingestion not crash".
-_AGE_COLUMNS = {f"Age{i}": 0 for i in range(90)} | {"Age90plus": 0}
-
-AE_SITES_RECORDS: list[dict[str, Any]] = [
-    {
-        "HB": "S08000015",
-        "TreatmentLocationName": "Fixture Site A210H",
-        "TreatmentLocationCode": "A210H",
-        "TreatmentLocationPostcode": "AB1 2CD",
-        "CurrentDepartmentType": "Type 1",
-        "FileType": "Episode",
-        "Comments": "",
-        "Status": "Open",
-    },
-    {
-        "HB": "S08000015",
-        "TreatmentLocationName": "Fixture Site A111H",
-        "TreatmentLocationCode": "A111H",
-        "TreatmentLocationPostcode": "AB3 4EF",
-        "CurrentDepartmentType": "Type 1",
-        "FileType": "Episode",
-        "Comments": "",
-        "Status": "Open",
-    },
-]
-
-HEALTH_BOARD_RECORDS: list[dict[str, Any]] = [
-    {
-        "HB": "S08000015",
-        "HBName": "Fixture Health Board",
-        "HBDateEnacted": "20190401",
-        "HBDateArchived": None,
-        "Country": "S92000003",
-    },
-]
-
-# Scotland (S92000003) and the one real board must sum to the same
-# AllAges total - assert_boards_sum_to_scotland_population (transform/
-# tests/) checks exactly that, with zero exceptions allowed.
-POPULATION_RECORDS: list[dict[str, Any]] = [
-    {
-        "Year": 2026,
-        "HB": "S08000015",
-        "HBQF": "",
-        "Sex": "All",
-        "SexQF": "",
-        "AllAges": 100,
-        **_AGE_COLUMNS,
-    },
-    {
-        "Year": 2026,
-        "HB": "S92000003",
-        "HBQF": "d",
-        "Sex": "All",
-        "SexQF": "d",
-        "AllAges": 100,
-        **_AGE_COLUMNS,
-    },
-]
-
-DATASTORE_RECORDS_BY_SOURCE: dict[str, list[dict[str, Any]]] = {
-    "ae_sites": AE_SITES_RECORDS,
-    "health_board": HEALTH_BOARD_RECORDS,
-    "population": POPULATION_RECORDS,
-}
+# Real PHS rows (two boards, three sites, 70 weeks) cut from a live
+# landing zone by build_ci_fixtures.py, so every window in mart_trends
+# has values in CI and the SQL Server comparison checks real logic, not
+# columns of nulls. The narrow files in fixtures/ itself stay as they
+# are: each is crafted for one pytest unit test.
+CI_FIXTURES_DIR = FIXTURES_DIR / "ci"
+DATASTORE_RECORDS_BY_SOURCE: dict[str, list[dict[str, Any]]] = json.loads(
+    (CI_FIXTURES_DIR / "lookups.json").read_text()
+)
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
@@ -120,7 +56,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         elif parsed.path == "/api/3/action/datastore_search":
             self._handle_datastore_search(query["resource_id"][0])
         elif parsed.path == "/download/ae_weekly.csv":
-            self._respond(200, (FIXTURES_DIR / "ae_weekly_sample.csv").read_bytes(), "text/csv")
+            self._respond(200, (CI_FIXTURES_DIR / "ae_weekly.csv").read_bytes(), "text/csv")
         else:
             self._respond(404, b"not found", "text/plain")
 
@@ -137,7 +73,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def _handle_datastore_search(self, resource_id: str) -> None:
         # Ignores limit/offset and always returns every record in one
-        # page - fine because there are only one or two of them, so
+        # page - fine because there are only a handful of them, so
         # datastore_search_all's own pagination loop (ckan_client.py)
         # always exits after this single page regardless.
         source = RESOURCE_ID_TO_SOURCE[resource_id]

@@ -29,18 +29,35 @@ models:
       - name: number_of_attendances
         data_tests:
           - not_null
+          # A count of people can't be negative. PHS has never published
+          # one, so a negative value means a parsing or source error.
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
       - name: number_within_4_hours
         data_tests:
           - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
       - name: number_over_4_hours
         data_tests:
           - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
       - name: number_over_8_hours
         data_tests:
           - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
       - name: number_over_12_hours
         data_tests:
           - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
       - name: _updated_at
         data_tests:
           - not_null

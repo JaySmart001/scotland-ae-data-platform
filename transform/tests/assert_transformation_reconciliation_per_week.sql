@@ -26,7 +26,7 @@ with raw_totals as (
         sum(number_of_attendances) as raw_total
     from {{ source('raw', 'ae_weekly') }}
     where attendance_category = 'All'
-    group by 1
+    group by week_ending
 ),
 
 fct_totals as (
@@ -34,7 +34,7 @@ fct_totals as (
         week_ending,
         sum(number_of_attendances) as fct_total
     from {{ ref('fct_ed_weekly') }}
-    group by 1
+    group by week_ending
 )
 
 select

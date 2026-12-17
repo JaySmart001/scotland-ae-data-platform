@@ -36,3 +36,14 @@ class Settings(BaseSettings):
     postgres_port: int = 5433
     postgres_db: str = "scotland_ae"
     loader_password: str = ""
+
+    # SQL Server, the optional second dbt target. Only tools/sqlserver_copy.py
+    # uses these, still as loader (ADR 0013).
+    sqlserver_host: str = "localhost"
+    sqlserver_port: int = 1433
+    sqlserver_db: str = "scotland_ae"
+    sqlserver_loader_password: str = ""
+    # "yes" only for the local and CI containers, which have a self-signed
+    # certificate. ODBC Driver 18 encrypts by default and checks the
+    # certificate unless told not to (ADR 0013).
+    sqlserver_trust_server_certificate: str = "no"
