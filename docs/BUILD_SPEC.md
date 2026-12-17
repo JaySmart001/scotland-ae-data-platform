@@ -349,7 +349,7 @@ scotland-ae-data-platform/
 
 ## Build order
 
-Version 1 is a complete, working, tested platform. Version 2 adds the depth a senior reviewer looks for. Both are planned here. Expect version 1 to take about five days and version 2 another five to seven.
+Version 1 is a complete, working, tested platform. Version 2 closes the gaps that matter most for NHS data engineering roles, then adds depth to the existing models. Both are planned here.
 
 ### Version 1
 
@@ -401,18 +401,69 @@ Version 1 is a complete, working, tested platform. Version 2 adds the depth a se
 
 ### Version 2
 
-- [ ] dbt unit tests (dbt 1.8 or later) for `mart_trends`: fixed input rows and expected output for LAG, rolling windows and year-on-year logic
+Version 1 runs locally, on open-source tools, against about 44,000 rows, with no history of running in production. NHS Scotland boards mostly run SQL Server, Azure Data Factory and Power BI, so Version 2 starts by using those tools rather than only describing how the project would map to them. After that come a hosted deployment, a much larger dataset, and depth on the existing models.
+
+The items below are in build order. Each one lands as its own pull request, or several if it's large, with an ADR for every decision it makes, tests, a learning log entry, and the README and this spec updated to match what was built. After any change to setup, the fresh-clone path (`make env`, `make up`, `make run`, `make dashboards`) still has to work.
+
+Three items first planned for Version 2 shipped in Version 1: the testcontainers integration test with its idempotency check, dbt docs published to GitHub Pages, and the README's table of Microsoft equivalents.
+
+#### 2.1 SQL Server as a second dbt target
+
+The same dbt project runs against SQL Server through dbt-sqlserver, as well as Postgres. Locally, SQL Server 2022 runs in a container behind a Compose profile, so a plain `make up` doesn't start it. The image is x86-64 only, so on Apple Silicon it runs under Docker Desktop's Rosetta emulation. In CI it runs as a service container on the Ubuntu runner.
+
+- [ ] SQL Server 2022 container behind a Compose profile, with an init step that creates the schemas and the `loader`, `transformer` and `reporter` logins with the same permissions as in Postgres
+- [ ] Raw data in SQL Server, either through a documented copy step from Postgres `raw` and `audit` or by porting the loader (`MERGE` in place of `ON CONFLICT`), decided in an ADR
+- [ ] Every dbt model and test passes on both targets, with non-portable SQL replaced by dbt cross-database macros or adapter dispatch
+- [ ] CI builds and tests the dbt project against both targets
+- [ ] The README's production translation table shows the dbt layer as proven on SQL Server, and lists the differences found
+
+#### 2.2 Incident write-ups
+
+One file per Version 1 incident in `docs/incidents/`, each with a summary, impact, timeline, root cause, fix and prevention, written from git history, CI runs and the learning log.
+
+- [ ] The testcontainers Postgres failing only in CI, caused by an empty `POSTGRES_PASSWORD` in the job environment
+- [ ] The GitHub Pages deploy failures on `main`
+- [ ] An empty commit pushed directly to `main` to retrigger CI
+- [ ] The change-check watermark that stopped unchanged resources from being skipped ([ADR 0012](adr/0012-change-check-watermark-in-audit.md))
+- [ ] The image's virtual environment hidden by the repository bind mount
+
+#### 2.3 Power BI report
+
+Power BI Desktop only runs on Windows, so the report itself is built by hand there. Everything else is prepared in the repository first.
+
+- [ ] Semantic model design: tables, relationships, and the grain of each table
+- [ ] DAX measures that mirror the marts' logic, with shares computed from summed counts, never by averaging percentages
+- [ ] Instructions for connecting to the warehouse as the `reporter` role
+- [ ] A checklist for the report pages, then the report itself, with screenshots in the README
+
+#### 2.4 Azure deployment and one Azure Data Factory pipeline
+
+This starts with a written plan, and nothing is created in Azure until the plan is settled.
+
+- [ ] Plan: the services (a managed database such as Azure Database for PostgreSQL or Azure SQL Database, a scheduled container job, Key Vault for secrets, Blob Storage for the landing zone), Terraform for all of it, a budget alert, the current free-tier limits, and an estimated monthly cost
+- [ ] Deploy with Terraform and run the pipeline on a schedule
+- [ ] One small ADF pipeline, for example one PHS source into Azure SQL Database
+- [ ] Documented tear-down steps
+
+#### 2.5 A large PHS dataset
+
+The candidate is PHS community prescribing data, which is expected to run to around a million rows a month. Its size, structure and licence get confirmed before anything is built.
+
+- [ ] An exploration script and natural key check, the same way `ae_weekly` was handled: prove the key, look for totals stored as peer rows, and check for duplicates and suppressed values
+- [ ] Monthly incremental extraction
+- [ ] The raw table partitioned by month
+- [ ] A documented `EXPLAIN ANALYZE` tuning example on the full volume: the slow query, its plan, the change made, and timings before and after
+- [ ] CI keeps running on small fixtures, not the full dataset
+
+#### 2.6 Depth on the existing models
+
+- [ ] SCD Type 2 for `dim_site` and `dim_health_board`. Past board changes are rebuilt from the lookup's own 2014 and 2019 code columns, and dbt snapshots capture changes from now on, since a snapshot can't recreate history from before it started
 - [ ] Model contracts on every mart, enforcing column names and data types
-- [ ] Upgrade `dim_site` and `dim_health_board` to SCD Type 2: rebuild past board changes from the lookup's 2014 and 2019 code columns, and use dbt snapshots to capture changes from now on
-- [x] README list of exact Microsoft equivalents: `ON CONFLICT` to `MERGE`, dbt-postgres to dbt-sqlserver or dbt-fabric, Dagster to Azure Data Factory or Fabric pipelines
-- [ ] testcontainers integration test, including the idempotency check
-- [ ] Dagster backfills by week partition (the run failure sensor is built - see the Automation checklist above)
-- [ ] dbt run results parsed into the audit schema, plus the pipeline health page
-- [ ] Documented `EXPLAIN ANALYZE` tuning example
-- [ ] dbt docs published to GitHub Pages
-- [ ] Tableau Public version of one dashboard page
-- [ ] Optional: deploy to a cloud free tier with Terraform
-- [ ] Detect source deletions: `ae_weekly` is a full-file reload, so compare each batch's keys against `raw`'s existing keys and flag any key present before but now absent, rather than leaving a withdrawn row looking identical to one that's merely unchanged
+- [ ] More dbt unit tests for `mart_trends`: week-on-week change, rolling windows and year-on-year
+- [ ] Dagster backfills by week partition, and sensors beyond the existing run failure sensor
+- [ ] dbt run results (`run_results.json`) loaded into the audit schema, with a pipeline health view of test failures over time
+- [ ] Delete detection: `ae_weekly` is a full-file reload, so any key that was present before but is missing from the latest batch gets flagged, never deleted
+- [ ] The site drill-down dashboard: filter by board and site, with year-on-year comparison
 
 If time runs short, cut in this order: dashboard polish, then Dagster (keep `make run`), then CI. Never cut the tests, the data model or the README.
 
