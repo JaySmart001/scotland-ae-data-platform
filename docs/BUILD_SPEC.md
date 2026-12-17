@@ -312,6 +312,7 @@ scotland-ae-data-platform/
   .github/workflows/ci.yml
   infra/
     postgres/init/            # schemas, roles, grants (SQL)
+    sqlserver/                # the same for the SQL Server dbt target
   ingestion/
     ae_pipeline/
       config.py
@@ -339,6 +340,7 @@ scotland-ae-data-platform/
   orchestration/
     dagster_project/          # assets, schedules, sensors
   dashboards/                 # exported Metabase definitions
+  tools/                      # SQL Server copy step, cross-target checksums
   docs/
     adr/
     architecture.md
@@ -411,11 +413,11 @@ Three items first planned for Version 2 shipped in Version 1: the testcontainers
 
 The same dbt project runs against SQL Server through dbt-sqlserver, as well as Postgres. Locally, SQL Server 2022 runs in a container behind a Compose profile, so a plain `make up` doesn't start it. The image is x86-64 only, so on Apple Silicon it runs under Docker Desktop's Rosetta emulation. In CI it runs as a service container on the Ubuntu runner.
 
-- [ ] SQL Server 2022 container behind a Compose profile, with an init step that creates the schemas and the `loader`, `transformer` and `reporter` logins with the same permissions as in Postgres
-- [ ] Raw data in SQL Server, either through a documented copy step from Postgres `raw` and `audit` or by porting the loader (`MERGE` in place of `ON CONFLICT`), decided in an ADR
-- [ ] Every dbt model and test passes on both targets, with non-portable SQL replaced by dbt cross-database macros or adapter dispatch
-- [ ] CI builds and tests the dbt project against both targets
-- [ ] The README's production translation table shows the dbt layer as proven on SQL Server, and lists the differences found
+- [x] SQL Server 2022 container behind a Compose profile, with an init step that creates the schemas and the `loader`, `transformer` and `reporter` logins with the same permissions as in Postgres (`infra/sqlserver/`)
+- [x] Raw data in SQL Server, either through a documented copy step from Postgres `raw` and `audit` or by porting the loader (`MERGE` in place of `ON CONFLICT`), decided in an ADR. Copy step (`tools/sqlserver_copy.py`), [ADR 0013](adr/0013-sqlserver-second-dbt-target.md); porting the loader is a follow-up
+- [x] Every dbt model and test passes on both targets, with non-portable SQL replaced by dbt cross-database macros or adapter dispatch (`transform/macros/cross_db.sql`). Postgres results were checksummed before and after the change and are identical
+- [x] CI builds and tests the dbt project against both targets, and fails if any staging or mart table differs between them (`tools/target_checksums.py`)
+- [x] The README's production translation table shows the dbt layer as proven on SQL Server, and lists the differences found (in ADR 0013)
 
 #### 2.2 Incident write-ups
 

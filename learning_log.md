@@ -141,3 +141,20 @@ Key questions
 - Why SQL Server before Azure? It proves the dbt layer on the database NHS boards actually run, and it costs nothing. Azure needs a cost plan first.
 - Why plan the incident write-ups so early? They're quick, and the source material is all in git history and the learning log while it's still fresh.
 - Does the plan change any Version 1 decision? No. Each item that makes a decision gets its own ADR when it's built.
+
+## 2026-12-17: SQL Server as a second dbt target (sqlserver/portable-models)
+
+I made the same dbt project run on SQL Server 2022, with CI comparing the output with Postgres table by table. Only the dbt layer runs there. A copy step brings across the raw and audit tables dbt reads, because porting the loader would mean a second implementation of the upsert, the advisory lock and the watermark, just to prove the transformation layer (ADR 0013).
+
+The key decision was what "proven" should mean. "Every test passes on SQL Server" only shows the models run. I wrote a checksum tool that records the row count and the sum of every measure (plus min, max and distinct counts of dates and text) for every staging and mart table, and made the build fail if the two databases disagree on any of them. Before touching a single model, I took the same checksums on Postgres, so the portability refactor could be held to "nothing changed" rather than "still green". They were identical after an incremental build and after a full refresh. Then I proved both comparisons have teeth: adding 1 to one value in Postgres, and 0.1 to one value in SQL Server, each turned into exactly one reported difference and a failing exit code. On the live PHS data, the two databases agree on all 311 checksums.
+
+Most of the T-SQL differences were the expected ones: no `GROUP BY 1`, no boolean type, no `extract(isoyear ...)`, and `timestamp` meaning something else entirely. The one I didn't expect was nested CTEs. `dbt_utils.date_spine` emits its own `WITH`, `dim_date` wrapped it in another CTE, and T-SQL refuses that. A flat cross join of digits works on both. ISO year has no T-SQL function at all, so it's the calendar year of the ISO week's Thursday. I checked it at the edges: 2021-01-03 is in ISO year 2020, week 53, and 2024-12-30 is in 2025, week 1.
+
+What went wrong was mostly environment. The disk filled up partway through, and the SQL Server image pulled during that window was corrupt (`sqlservr.sfp is invalid`) even though the pull reported success, so it had to be removed and pulled again. Postgres came back through its normal crash recovery with nothing lost. The ODBC driver installed cleanly but couldn't be loaded, and unixODBC said the driver library was "file not found" when the file was right there. `ldd` showed the real cause: a missing Kerberos library that `--no-install-recommends` had skipped. And dbt-sqlserver needs to read `sys.sql_expression_dependencies` before replacing a table, which only `db_owner` can do by default, so `transformer` got that one catalog view plus `VIEW DEFINITION` on its own schemas rather than a database-wide grant.
+
+Key questions
+
+- Why compare checksums rather than whole tables? Row-by-row comparison across two databases needs both in one place. Counts and sums of every column catch a dropped row, a duplicated row or a changed value, and they're cheap.
+- Why leave surrogate keys out? They're hashes, and in principle their bytes depend on the database. Here they turned out byte-identical, because both sides hash the same ASCII codes with md5, but the comparison shouldn't depend on that.
+- Why `TrustServerCertificate=yes` locally? The container's certificate is self-signed. The connection is still encrypted, but the client skips verifying the server, which is fine on one machine and wrong in production.
+- Is a T-SQL compatibility package needed for dbt_utils? No. dbt-sqlserver implements the cross-database macros dbt_utils dispatches to, and tsql-utils has been archived since 2024.

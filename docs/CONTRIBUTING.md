@@ -17,6 +17,7 @@ make run                 # migrate -> ingest every source -> dbt build, in order
 ## Code style
 
 - Python: `ruff` for linting and formatting, `mypy --strict` for types.
+- dbt SQL has to run on both Postgres and SQL Server. Where the two differ, use dbt's cross-database macros or add a dispatched macro to `transform/macros/cross_db.sql` whose `default__` version leaves the Postgres SQL unchanged. `make sqlserver` checks a change on both and compares the results (see [ADR 0013](adr/0013-sqlserver-second-dbt-target.md)).
 - SQL: `sqlfluff`, the `jinja` templater for non-dbt SQL, the `dbt` templater for `transform/` (see [ADR 0010](adr/0010-sqlfluff-dbt-templater.md)).
 - Tests: aim for full coverage on the ingestion package, and prove anything that claims to be idempotent or concurrency-safe with a real test against a real database, not just a unit test of the surrounding logic.
 

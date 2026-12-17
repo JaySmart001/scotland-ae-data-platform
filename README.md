@@ -12,7 +12,8 @@ An end-to-end ELT platform for Public Health Scotland's weekly Emergency Departm
 | dbt models | 14 (4 staging views, 4 dimensions, 2 facts, 4 marts) |
 | Tests | 66 (generic, package, singular and a dbt unit test) |
 | Ingestion test coverage | 100% of the Python package, against a real Postgres (`testcontainers`) |
-| CI | ruff, mypy, sqlfluff, pytest, a full dbt build, all on every push |
+| CI | ruff, mypy, sqlfluff, pytest, a full dbt build on Postgres and again on SQL Server with the results compared, all on every push |
+| SQL Server | The same dbt project runs on SQL Server 2022, with every staging and mart table matching Postgres on 311 checksums ([ADR 0013](docs/adr/0013-sqlserver-second-dbt-target.md)) |
 | Dashboards | 3 (Scotland overview, board comparison, pipeline health), built from `dashboards/*.json` with `make dashboards` |
 | Orchestration | Dagster, one asset graph from ingestion through dbt, weekly schedule plus a failure sensor |
 
@@ -41,6 +42,7 @@ flowchart LR
     Raw -->|dbt staging| Staging[("staging schema\nclean, typed, one view per source")]
     Staging -->|dbt marts| Marts[("marts schema\nstar schema: dims, facts, trends, rates")]
     Marts --> Dashboard["Metabase\nScotland overview, board comparison, pipeline health"]
+    Raw -.->|make sqlserver: copy raw and audit| SQLServer[("SQL Server 2022, optional\nsame dbt project,\nresults compared with Postgres")]
     Orchestrator["Dagster\nweekly schedule, retries, failure sensor"] -->|schedules, retries| CKAN
     Orchestrator --> Raw
     Orchestrator --> Marts
@@ -76,7 +78,12 @@ make dashboards             # builds all three Metabase dashboards through the A
 | `make dbt-build` | just the dbt layer, against whatever is already in `raw` |
 | `make docs` | generates dbt docs locally into `transform/target` |
 | `make dashboards` | builds every Metabase dashboard from `dashboards/*.json` through the API, in its own container - no clicking, no uv required |
-| `make reset` | tears everything down, including the database volume |
+| `make reset` | tears everything down, including the database volumes |
+| `make sqlserver` | runs the dbt layer on SQL Server too: starts it, copies `raw` and `audit` across, builds and tests, then compares every table with Postgres (needs `make run` first) |
+
+### The dbt layer on SQL Server
+
+NHS Scotland boards mostly run SQL Server, so the same dbt project also runs on SQL Server 2022 as a second target. Only the dbt layer runs there. Ingestion, Dagster and Metabase stay on Postgres, and `make sqlserver` copies across the tables dbt reads. It then runs `dbt build --target sqlserver` and compares row counts and sums of every measure in every staging and mart table against Postgres, failing on any difference. CI does the same on every push. SQL Server sits behind a Compose profile, so `make up` doesn't start it. The image is x86-64 only, so on Apple Silicon it runs under Docker Desktop's Rosetta emulation. If your `.env` predates this, copy the `SQLSERVER_` lines from `.env.example` and fill in the passwords. Each one needs upper case, lower case and a digit. See [ADR 0013](docs/adr/0013-sqlserver-second-dbt-target.md) for the decisions and every difference I found between the two databases.
 
 ## Data model
 
@@ -185,6 +192,7 @@ Every ADR covers context, the decision, alternatives considered and consequences
 | [0010](docs/adr/0010-sqlfluff-dbt-templater.md) | sqlfluff lints dbt SQL with the dbt templater, not the jinja templater |
 | [0011](docs/adr/0011-dagster-over-airflow.md) | Dagster over Airflow, and why one code location holding both the `loader` and `transformer` credentials isn't a least-privilege gap |
 | [0012](docs/adr/0012-change-check-watermark-in-audit.md) | The change-check watermark lives in `audit.pipeline_runs`, not in `raw`'s own rows |
+| [0013](docs/adr/0013-sqlserver-second-dbt-target.md) | SQL Server as a second dbt target, fed by a copy from Postgres, with results compared table by table |
 
 `learning_log.md` is a shorter, separate record of the bugs behind these decisions, and a few that didn't need a full ADR.
 
@@ -218,13 +226,13 @@ Metabase's own anonymous usage tracking and update checks are both switched off 
 
 ## Production translation
 
-This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft stack. Nothing here is Postgres-specific by accident: dbt's cross-database macros (`dbt.dateadd`, `dbt.datediff`) are used deliberately instead of Postgres-only syntax.
+This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft stack. The dbt layer is proven on SQL Server 2022: the same project builds and passes every test there, and CI compares its output with Postgres table by table. Where Postgres and T-SQL differ, the models use dbt's cross-database macros or small dispatched macros of their own (ADR 0013 lists every difference). The rest of the table below is still a mapping, not something I've run.
 
 | This project | Would map to |
 |---|---|
-| PostgreSQL | SQL Server, Azure SQL, or Microsoft Fabric's warehouse |
+| PostgreSQL | SQL Server: proven for the dbt layer ([ADR 0013](docs/adr/0013-sqlserver-second-dbt-target.md)). Azure SQL or Microsoft Fabric's warehouse for a hosted version |
 | `psycopg` + `ON CONFLICT ... DO UPDATE` | `MERGE` |
-| dbt-postgres | dbt-sqlserver or dbt-fabric (same dbt project, different adapter) |
+| dbt-postgres | dbt-sqlserver: proven, same project, `make sqlserver`. dbt-fabric for Fabric, not tried |
 | Dagster | Azure Data Factory or a Fabric pipeline (see [ADR 0011](docs/adr/0011-dagster-over-airflow.md) for the gap between them) |
 | Metabase | Power BI |
 | GitHub Actions | Azure DevOps Pipelines |
@@ -236,6 +244,8 @@ This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft
 Metabase's site drill-down page (filter by board and site, with year-on-year comparison) is still outstanding; the other three pages are built. Dagster's backfills by week partition are a Version 2 item - today a gap gets fixed by re-running the job, not by backfilling a specific range.
 
 Beyond that: SCD Type 2 for `dim_site` and `dim_health_board`, rebuilt from the lookup's own 2014/2019 code history, model contracts on every mart, more dbt unit tests for the rolling-window logic in `mart_trends`, and a documented `EXPLAIN ANALYZE` tuning example.
+
+On SQL Server, only the dbt layer runs, against a copy of Postgres's `raw` and `audit` tables. Loading SQL Server directly would mean porting the loader (`MERGE` instead of `ON CONFLICT`), which isn't built.
 
 ## Attribution
 
