@@ -40,7 +40,7 @@ with max_loaded as (
         from {{ this }}
     {% else %}
         select
-            cast(null as timestamp) as max_updated_at,
+            cast(null as {{ dbt.type_timestamp() }}) as max_updated_at,
             cast(null as date) as max_week_ending,
             cast(null as date) as lookback_cutoff
     {% endif %}

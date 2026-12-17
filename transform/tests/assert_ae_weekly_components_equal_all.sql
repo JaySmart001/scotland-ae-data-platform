@@ -19,7 +19,7 @@ with components as (
         treatment_location,
         sum(number_of_attendances) as components_total
     from {{ ref('fct_ed_weekly') }}
-    group by 1, 2
+    group by week_ending, treatment_location
 ),
 
 all_rows as (

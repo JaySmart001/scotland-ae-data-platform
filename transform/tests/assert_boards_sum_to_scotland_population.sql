@@ -16,7 +16,7 @@ with board_sums as (
         population_year,
         sum(population) as board_total
     from {{ ref('fct_board_population') }}
-    group by 1
+    group by population_year
 ),
 
 scotland as (

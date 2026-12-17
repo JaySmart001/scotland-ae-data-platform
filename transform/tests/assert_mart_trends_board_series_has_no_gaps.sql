@@ -9,14 +9,22 @@
 -- week_ending, except each board's very first (where there is no prior
 -- week to compare to - gap_days is null, excluded below, not a gap),
 -- must be exactly 7 days after the one before it.
-with gaps as (
+with previous_weeks as (
     select
         board_key,
         week_ending,
-        week_ending - lag(week_ending, 1) over (
+        lag(week_ending, 1) over (
             partition by board_key order by week_ending
-        ) as gap_days
+        ) as previous_week_ending
     from {{ ref('mart_trends') }}
+),
+
+gaps as (
+    select
+        board_key,
+        week_ending,
+        {{ dbt.datediff('previous_week_ending', 'week_ending', 'day') }} as gap_days  -- noqa: LT05
+    from previous_weeks
 )
 
 select

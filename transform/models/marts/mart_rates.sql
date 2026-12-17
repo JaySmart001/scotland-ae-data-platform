@@ -16,7 +16,7 @@ with weekly as (
         board_name,
         week_ending,
         attendances,
-        extract(year from week_ending)::int as week_year
+        cast({{ calendar_part('year', 'week_ending') }} as int) as week_year
     from {{ ref('mart_board_weekly') }}
 ),
 
@@ -56,7 +56,7 @@ select
     weekly.attendances,
     coalesce(exact_year_population.population, fallback.population) as population,
     coalesce(exact_year_population.population_year, fallback.population_year) as population_year,
-    exact_year_population.population_year is null as used_fallback_population_year,
+    {{ as_boolean('exact_year_population.population_year is null') }} as used_fallback_population_year,
     round(
         weekly.attendances * 100000.0
         / nullif(coalesce(exact_year_population.population, fallback.population), 0),

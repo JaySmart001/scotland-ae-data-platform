@@ -52,7 +52,7 @@ latest_run as (
         rows_rejected,
         rows_revised,
         error_message,
-        extract(epoch from (finished_at - started_at)) as duration_seconds
+        {{ seconds_between('started_at', 'finished_at') }} as duration_seconds
     from ranked_runs
     where recency_rank = 1
 ),
@@ -85,9 +85,11 @@ select
     -- null, not zero, for a source that has never once succeeded - a
     -- real "days since" would otherwise be indistinguishable from "it
     -- succeeded today".
-    floor(extract(epoch from (now() - last_success.last_successful_run_at)) / 86400)
+    floor({{ seconds_between('last_success.last_successful_run_at', now_with_time_zone()) }} / 86400)
         as days_since_last_success,
-    latest_run.status = 'running' and now() - latest_run.started_at > interval '2 hours'
-        as is_stuck_running
+    {{ as_boolean(
+        "latest_run.status = 'running' and "
+        ~ seconds_between('latest_run.started_at', now_with_time_zone()) ~ " > 7200"
+    ) }} as is_stuck_running
 from latest_run
 left join last_success on latest_run.source = last_success.source
