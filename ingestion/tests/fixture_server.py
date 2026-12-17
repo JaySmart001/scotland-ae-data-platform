@@ -38,7 +38,9 @@ RESOURCE_ID_TO_SOURCE = {
 # Real PHS rows (two boards, three sites, 70 weeks) cut from a live
 # landing zone by build_ci_fixtures.py, so every window in mart_trends
 # has values in CI and the SQL Server comparison checks real logic, not
-# columns of nulls. The narrow files in fixtures/ itself stay as they
+# columns of nulls. One value is derived rather than real: the Scotland
+# population row is the sum of the two boards (see build_ci_fixtures.py).
+# The narrow files in fixtures/ itself stay as they
 # are: each is crafted for one pytest unit test.
 CI_FIXTURES_DIR = FIXTURES_DIR / "ci"
 DATASTORE_RECORDS_BY_SOURCE: dict[str, list[dict[str, Any]]] = json.loads(
