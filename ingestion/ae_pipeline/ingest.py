@@ -29,19 +29,6 @@ class ReconciliationError(Exception):
     """rows_extracted != rows_loaded + rows_rejected after the load ran."""
 
 
-def _last_known_last_modified(settings: Settings, source: SourceConfig) -> datetime | None:
-    # Reads the already-committed raw table, not audit.pipeline_runs: a
-    # failed run always rolls back (and the reconciliation check above
-    # runs before commit too), so a failed attempt can never move this
-    # value. The next run always sees the last *successful* load, and
-    # retries rather than skipping forever.
-    with loader_connection(settings) as conn, conn.cursor() as cur:
-        cur.execute(f"SELECT max(_source_last_modified) FROM {source.raw_table}")
-        row = cur.fetchone()
-        last_modified: datetime | None = row[0] if row else None
-        return last_modified
-
-
 def _extract_rows(
     client: CKANClient,
     source: SourceConfig,
@@ -80,18 +67,10 @@ def ingest_source(
     source_last_modified = datetime.fromisoformat(meta["last_modified"]).replace(tzinfo=UTC)
     batch_id = str(uuid.uuid4())
 
-    last_known = _last_known_last_modified(settings, source)
+    last_known = audit.latest_watermark(settings, source.name)
     if last_known is not None and source_last_modified <= last_known:
         run_id = audit.start_run(settings, source.name, batch_id)
-        audit.finish_run(
-            settings,
-            run_id,
-            status="skipped",
-            rows_extracted=0,
-            rows_loaded=0,
-            rows_rejected=0,
-            rows_revised=0,
-        )
+        audit.finish_skipped_run(settings, run_id, source_last_modified)
         print(f"{source.name}: unchanged since last run (last_modified={source_last_modified}), skipped.")
         return
 
@@ -109,10 +88,11 @@ def ingest_source(
             # Checked before commit, not after: if load_batch's counts
             # don't add up, that data is not trustworthy and must not
             # land in raw. Checking after commit would mean a
-            # reconciliation failure still updates raw's
-            # _source_last_modified, which the next run's change check
-            # reads - a "failed" run would then look like it succeeded
-            # and get skipped forever instead of retried.
+            # reconciliation failure still records this run's
+            # source_last_modified as the watermark, which the next
+            # run's change check reads - a "failed" run would then look
+            # like it succeeded and get skipped forever instead of
+            # retried.
             rows_loaded = load_result.inserted + load_result.updated + load_result.unchanged
             if result.extracted_count != rows_loaded + load_result.rejected:
                 raise ReconciliationError(
@@ -121,17 +101,24 @@ def ingest_source(
                     f"= {rows_loaded + load_result.rejected}"
                 )
 
+            # Staged on the same connection as the load, not committed
+            # yet: one commit below covers both, so a crash between
+            # them can never leave the data loaded with no record of
+            # it, or a record of success with no data behind it.
+            audit.mark_succeeded(
+                conn,
+                run_id,
+                rows_extracted=result.extracted_count,
+                rows_loaded=rows_loaded,
+                rows_rejected=load_result.rejected,
+                rows_revised=load_result.updated,
+                rows_inserted=load_result.inserted,
+                rows_unchanged=load_result.unchanged,
+                source_last_modified=source_last_modified,
+            )
+
             conn.commit()
 
-        audit.finish_run(
-            settings,
-            run_id,
-            status="succeeded",
-            rows_extracted=result.extracted_count,
-            rows_loaded=rows_loaded,
-            rows_rejected=load_result.rejected,
-            rows_revised=load_result.updated,
-        )
         print(
             f"{source.name}: inserted={load_result.inserted} updated={load_result.updated} "
             f"unchanged={load_result.unchanged} rejected={load_result.rejected}"

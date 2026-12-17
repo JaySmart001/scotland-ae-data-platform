@@ -313,11 +313,179 @@ def test_ingest_source_skips_when_resource_is_unchanged(clean_db: Settings, tmp_
 
 
 @responses.activate
+def test_unchanged_data_with_a_newer_last_modified_reloads_once_then_skips(
+    clean_db: Settings, tmp_path: Path
+) -> None:
+    # The watermark (audit.pipeline_runs.source_last_modified) has to
+    # move even when no row's own data changes, or PHS republishing a
+    # resource with a newer last_modified but identical content would
+    # look "newer than what we have" forever - reloading (and finding
+    # nothing to insert or update) on every single future run, never
+    # skipping again. Three runs: a real load, then the same data under
+    # a newer last_modified (must reload, not skip, and must find
+    # nothing to insert or update), then that same newer last_modified
+    # again (must now skip).
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={
+            "success": True,
+            "result": {"url": CSV_DOWNLOAD_URL, "last_modified": "2026-12-08T09:44:32.163363"},
+        },
+    )
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={
+            "success": True,
+            "result": {"url": CSV_DOWNLOAD_URL, "last_modified": "2026-12-09T10:00:00.000000"},
+        },
+    )
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={
+            "success": True,
+            "result": {"url": CSV_DOWNLOAD_URL, "last_modified": "2026-12-09T10:00:00.000000"},
+        },
+    )
+    # Same fixture body for all three requests - the data never changes,
+    # only the last_modified timestamp CKAN reports for it.
+    for _ in range(3):
+        responses.add(
+            responses.GET, CSV_DOWNLOAD_URL, body=(FIXTURES_DIR / "ae_weekly_sample.csv").read_text()
+        )
+
+    ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)
+    ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)  # newer last_modified, same data
+    ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)  # same last_modified as run 2
+
+    with loader_connection(clean_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM raw.ae_weekly")
+        row = cur.fetchone()
+        assert row is not None
+        assert row[0] == 4  # never duplicated across the three runs
+
+        cur.execute(
+            "SELECT status, rows_inserted, rows_revised, rows_unchanged FROM audit.pipeline_runs "
+            "WHERE source = 'ae_weekly' ORDER BY id"
+        )
+        rows = cur.fetchall()
+        assert [r[0] for r in rows] == ["succeeded", "succeeded", "skipped"]
+        # Run 2: reloaded (not skipped) because the watermark moved to
+        # 12-09, but found nothing to insert or update, since the data
+        # itself is identical to run 1's.
+        assert rows[1][1:] == (0, 0, 4)
+
+
+@responses.activate
+def test_a_failed_run_with_a_newer_last_modified_does_not_advance_the_watermark(
+    clean_db: Settings, tmp_path: Path
+) -> None:
+    # Distinct from test_a_failed_run_followed_by_an_unchanged_source_
+    # still_loads below, which uses the *same* last_modified for the
+    # failed attempt and its retry. This uses a *newer* one for the
+    # failed attempt, to prove the watermark itself - not just the
+    # retry - doesn't move past a run that never committed.
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={
+            "success": True,
+            "result": {"url": CSV_DOWNLOAD_URL, "last_modified": "2026-12-08T09:44:32.163363"},
+        },
+    )
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={
+            "success": True,
+            "result": {"url": CSV_DOWNLOAD_URL, "last_modified": "2026-12-09T10:00:00.000000"},
+        },
+    )
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={
+            "success": True,
+            "result": {"url": CSV_DOWNLOAD_URL, "last_modified": "2026-12-09T10:00:00.000000"},
+        },
+    )
+    responses.add(responses.GET, CSV_DOWNLOAD_URL, body=(FIXTURES_DIR / "ae_weekly_sample.csv").read_text())
+    responses.add(
+        responses.GET,
+        CSV_DOWNLOAD_URL,
+        body=(FIXTURES_DIR / "ae_weekly_missing_column.csv").read_text(),
+    )
+    responses.add(responses.GET, CSV_DOWNLOAD_URL, body=(FIXTURES_DIR / "ae_weekly_sample.csv").read_text())
+
+    ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)  # succeeds, watermark = 12-08
+
+    try:
+        ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)  # 12-09, schema drift -> fails
+        raise AssertionError("expected the second attempt to fail on schema drift")
+    except Exception:
+        pass
+
+    # If the failed run's 12-09 had become the watermark, this would see
+    # "12-09 <= 12-09" and skip instead of retrying.
+    ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)
+
+    with loader_connection(clean_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT status FROM audit.pipeline_runs WHERE source = 'ae_weekly' ORDER BY id")
+        statuses = [r[0] for r in cur.fetchall()]
+        assert statuses == ["succeeded", "failed", "succeeded"]
+
+        cur.execute("SELECT count(*) FROM raw.ae_weekly")
+        row = cur.fetchone()
+        assert row is not None
+        assert row[0] == 4  # the retry actually loaded
+
+
+@responses.activate
+def test_a_run_stuck_in_running_does_not_advance_the_watermark(clean_db: Settings, tmp_path: Path) -> None:
+    # Simulates a process killed outright (SIGKILL, the container
+    # stopped, the host losing power) - no exception is ever raised
+    # inside this package, so fail_run never runs either. audit.start_run
+    # on its own is exactly that: a row that reaches 'running' and goes
+    # no further, the same state a real crash would leave behind.
+    responses.add(
+        responses.GET,
+        RESOURCE_SHOW_URL,
+        json={
+            "success": True,
+            "result": {"url": CSV_DOWNLOAD_URL, "last_modified": "2026-12-09T10:00:00.000000"},
+        },
+    )
+    responses.add(responses.GET, CSV_DOWNLOAD_URL, body=(FIXTURES_DIR / "ae_weekly_sample.csv").read_text())
+
+    audit.start_run(clean_db, "ae_weekly", "batch-stuck-running")
+
+    ingest_source("ae_weekly", settings=clean_db, landing_dir=tmp_path)
+
+    with loader_connection(clean_db) as conn, conn.cursor() as cur:
+        cur.execute("SELECT status FROM audit.pipeline_runs WHERE source = 'ae_weekly' ORDER BY id")
+        statuses = [r[0] for r in cur.fetchall()]
+        # The stuck 'running' row is left exactly as it was - this
+        # package never revisits a run it didn't start - and the next
+        # run still loaded for real, rather than treating the stuck
+        # row's (absent) watermark as already-processed and skipping.
+        assert statuses == ["running", "succeeded"]
+
+        cur.execute("SELECT count(*) FROM raw.ae_weekly")
+        row = cur.fetchone()
+        assert row is not None
+        assert row[0] == 4
+
+
+@responses.activate
 def test_a_failed_run_followed_by_an_unchanged_source_still_loads(clean_db: Settings, tmp_path: Path) -> None:
-    # The skip check reads max(_source_last_modified) from the already-
-    # committed raw table (see the comment in ingest._last_known_last_modified),
-    # not the last audit row of any status. This proves it: a failed run
-    # must not make the next, still-unchanged-looking run skip forever.
+    # The skip check reads the watermark from audit.pipeline_runs (see
+    # audit.latest_watermark), filtered to succeeded/skipped only - a
+    # failed run is excluded by that filter, never by this test's
+    # choice of last_modified. This proves the practical case: a failed
+    # run, retried with the *same* last_modified it already saw, must
+    # not look like it's already been processed and skip forever.
     responses.add(
         responses.GET,
         RESOURCE_SHOW_URL,
