@@ -1,6 +1,6 @@
 -- Grain: one row per calendar day. The weekly fact joins on the
 -- week-ending date only (every date here is a valid join target, but
--- fct_ed_weekly only ever uses the Saturdays PHS publishes against).
+-- fct_ed_weekly only ever uses the Sundays PHS publishes against).
 -- Generated from a date spine, not a static range, so it never needs
 -- manually extending.
 with spine as (
