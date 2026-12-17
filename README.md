@@ -10,9 +10,9 @@ An end-to-end ELT platform for Public Health Scotland's weekly Emergency Departm
 | Sources | 4 (weekly A&E activity, A&E sites, health board codes, NRS population estimates) |
 | A&E activity history | around 44,000 rows, week ending 2015-02-22 onward (grows weekly as PHS publishes) |
 | dbt models | 14 (4 staging views, 4 dimensions, 2 facts, 4 marts) |
-| Tests | 67: 66 data tests (generic, package and singular) plus 1 dbt unit test |
+| Tests | 76: 75 data tests (generic, package and singular) plus 1 dbt unit test |
 | Ingestion test coverage | 100% of the Python package, against a real Postgres (`testcontainers`) |
-| CI | ruff, mypy, sqlfluff, pytest, a full dbt build on Postgres and again on SQL Server with the results compared, all on every push |
+| CI | ruff, mypy, sqlfluff, pytest, a full dbt build on Postgres and again on SQL Server with the results compared, all on every push, against 70 weeks of real PHS rows for two boards so every rolling and year-on-year figure has values |
 | SQL Server | The same dbt project runs on SQL Server 2022, with every staging and mart table matching Postgres on 311 checksums ([ADR 0013](docs/adr/0013-sqlserver-second-dbt-target.md)) |
 | Dashboards | 3 (Scotland overview, board comparison, pipeline health), built from `dashboards/*.json` with `make dashboards` |
 | Orchestration | Dagster, one asset graph from ingestion through dbt, weekly schedule plus a failure sensor |
@@ -154,7 +154,7 @@ On top of the star schema:
 | Test type | What it checks |
 |---|---|
 | Generic | `unique`/`not_null` on every key and every measure column feeding an arithmetic test; `accepted_values` on `attendance_category` and `sex`, severity `error` |
-| Package (`dbt_utils`, `dbt_expectations`) | Natural-key uniqueness on every model that has one; `relationships` from every fact to every dimension it joins to |
+| Package (`dbt_utils`, `dbt_expectations`) | Natural-key uniqueness on every model that has one; `relationships` from every fact to every dimension it joins to; every count zero or above, every share within 4 hours between 0 and 100, and rates per 100,000 never negative |
 | Singular | Components sum to PHS's own `All` total; within-4h + over-4h = attendances; wait bands are ordered (over12 ≤ over8 ≤ over4); recomputed percentages match PHS's own within rounding; transformation reconciliation per week; boards sum to the Scotland population row; each board's weekly series has no gaps; `prior_year_week_ending` is always exactly 364 days before `week_ending` |
 | Unit test (dbt 1.8+) | Fixed input rows proving a rolling share is rolling counts divided, not an average of weekly percentages, with the calculation worked through in the test's own description |
 
