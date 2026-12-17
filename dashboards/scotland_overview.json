@@ -12,8 +12,8 @@
     },
     {
       "type": "question",
-      "name": "Data up to",
-      "sql": "select to_char(max(week_ending), 'DD Mon YYYY') as \"Data up to\"\nfrom marts.mart_trends",
+      "name": "Latest week ending",
+      "sql": "select to_char(max(week_ending), 'DD Mon YYYY') as \"Latest week ending\"\nfrom marts.mart_trends",
       "display": "scalar",
       "row": 0,
       "col": 15,

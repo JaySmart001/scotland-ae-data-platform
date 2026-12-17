@@ -1,4 +1,30 @@
-.PHONY: up down reset migrate ingest ingest-all ingest-fixtures run dbt-build test lint lint-sql docs dashboards
+.PHONY: env up down reset migrate ingest ingest-all ingest-fixtures run dbt-build test lint lint-sql docs dashboards
+
+# Copies .env.example to .env, filling every empty *_PASSWORD with a
+# random value (head -c /dev/urandom, not openssl or python - already
+# on macOS and Linux by default, so this needs nothing beyond what the
+# Quick start's own Prerequisites already require) and
+# METABASE_ADMIN_EMAIL with admin@example.com. Never overwrites an
+# existing .env - a second run leaves whatever values are already
+# there alone.
+env:
+	@if [ -f .env ]; then \
+		echo ".env already exists, leaving it as is"; \
+	else \
+		awk '{ \
+			if ($$0 ~ /_PASSWORD=$$/) { \
+				cmd = "head -c16 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c20"; \
+				cmd | getline rnd; \
+				close(cmd); \
+				print $$0 rnd; \
+			} else if ($$0 == "METABASE_ADMIN_EMAIL=") { \
+				print $$0 "admin@example.com"; \
+			} else { \
+				print; \
+			} \
+		}' .env.example > .env; \
+		echo "Created .env with random passwords and METABASE_ADMIN_EMAIL=admin@example.com - edit it if you want different values"; \
+	fi
 
 up:
 	docker compose up -d
@@ -107,10 +133,10 @@ lint-sql:
 docs:
 	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt bash -c "cd transform && dbt deps && dbt docs generate"
 
-# Brings up Metabase (and the warehouse, if not already running) before
-# running the setup script against the host, the same split as
-# ingest-fixtures: the script itself needs no container of its own, it
-# just talks to Metabase's published port over HTTP.
+# Brings up Metabase (and the warehouse, if not already running), then
+# runs dashboards/setup.py in its own one-shot container (the
+# "dashboards" service) rather than on the host with uv, so Docker is
+# the only thing the Quick start needs.
 dashboards:
 	docker compose up -d postgres metabase
-	uv run python dashboards/setup.py
+	docker compose run --rm dashboards
