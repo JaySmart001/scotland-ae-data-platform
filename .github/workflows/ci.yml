@@ -224,13 +224,14 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # The two pauses and a retry add up to under a minute.
     timeout-minutes: 5
     permissions:
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -239,5 +240,22 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dbt-docs
+      # deploy-pages has sometimes looked up the run's artifacts well under
+      # a second after the upload finished and not found the one just
+      # uploaded (docs/incidents/2026-12-15-github-pages-deploy-failures.md).
+      # A short pause first, then one retry within this job if the deploy
+      # still fails. Re-running the job instead would upload a second
+      # github-pages artifact, which deploy-pages refuses.
+      - name: Give the uploaded artifact time to be listed
+        run: sleep 10
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before retrying the deploy
+        if: steps.deployment.outcome == 'failure'
+        run: |
+          echo "::warning::First Pages deploy attempt failed, retrying once in 30 seconds"
+          sleep 30
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4

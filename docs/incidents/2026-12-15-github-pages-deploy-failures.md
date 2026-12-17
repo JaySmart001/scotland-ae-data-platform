@@ -43,9 +43,19 @@ The third failure mode isn't fixed.
 
 - Failure mode 1: Pages enabled (2026-12-15, between 21:07 and 21:13).
 - Failure mode 2: `workflow_dispatch` added (PR #9). The way to retry a failed deploy is a new run (`gh workflow run ci.yml --ref main`), never a re-run of the old one. A comment in `ci.yml` records why.
-- Failure mode 3: not fixed. Each failure was cleared by the next merge or a fresh `workflow_dispatch` run.
+- Failure mode 3: a mitigation is in place and under observation (see below). Before it, each failure was cleared by the next merge or a fresh `workflow_dispatch` run.
 
 ## Prevention
 
 - Failure modes 1 and 2 have not recurred since PR #9.
-- Failure mode 3 is still open. A candidate fix is to wait a few seconds after the upload, or to retry the lookup within the same job, which wouldn't upload a second artifact. That would need its own change and a run of evidence to show it holds. Until then, a red `publish-docs` on `main` with a green `build` job means the docs are stale, not that the code is broken.
+- Failure mode 3 has a mitigation under observation (below). Until it has held, a red `publish-docs` on `main` with a green `build` job means the docs are stale, not that the code is broken.
+
+## Mitigation under observation
+
+`publish-docs` now waits 10 seconds after `upload-pages-artifact` before `deploy-pages` looks the artifact up. If the deploy still fails, the job waits another 30 seconds and runs `deploy-pages` once more. Both happen within the same job, so the artifact is uploaded only once and the duplicate-artifact failure (failure mode 2) can't come back. The retry step logs a warning, so a deploy that only succeeded on the second try is still visible.
+
+The mitigation only runs on `main`, so it can only be proven there. Each `main` deploy after it merges is recorded below. It counts as having held after five consecutive merges deploy successfully, with whether the retry was needed noted for each one. If the first attempt keeps failing and only the retry saves it, the 10-second pause is too short, even though the deploy succeeds.
+
+| Merge | Run | First attempt | Retry needed | Result |
+|---|---|---|---|---|
+| (none yet) | | | | |

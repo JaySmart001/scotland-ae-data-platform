@@ -199,3 +199,15 @@ Key questions
 - Why blameless? The useful question is what made the mistake easy, such as having no manual CI trigger, not who made it.
 - Why record the failures that are still open? An incident index that only lists solved problems overstates how settled things are.
 - What changed once the write-up existed? Branch protection on `main` was set to apply to administrators, and I confirmed it through the API (`enforce_admins` reads `true`) before changing the write-up's prevention section. The Pages artifact lookup got its own mitigation PR.
+
+## 2026-12-17: retrying the Pages deploy (ci/pages-deploy-retry)
+
+The intermittent Pages failure has a narrow, well-evidenced cause: `deploy-pages` asks for the run's artifacts within a second of the upload finishing, and sometimes the new one isn't listed yet. So the fix is narrow too. The job pauses 10 seconds before deploying, and retries the deploy once, after 30 seconds, if it still fails. Both happen inside the same job, because re-running the job is what caused the duplicate-artifact failure earlier.
+
+What makes this awkward is that it can't be tested before it merges. `publish-docs` only runs on `main`, and the failure happened in 4 of 11 deploys, so even a clean first run proves little. I've treated it as a mitigation under observation rather than a fix: the incident write-up has a table where each `main` deploy after this merge gets recorded, including whether the retry was needed. It only counts as fixed after five consecutive successes.
+
+Key questions
+
+- Why both a pause and a retry? The pause should prevent most failures. The retry covers a slow day, and its warning shows if the pause is too short.
+- Why not `continue-on-error` on the whole job? That would hide a real deploy failure. Only the first attempt is allowed to fail, and the retry's result decides the job.
+- Why no ADR? It's a CI mitigation for a third-party timing issue, recorded in its incident write-up. No design decision changed.
