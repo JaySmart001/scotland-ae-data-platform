@@ -34,10 +34,10 @@ To start a fresh CI run after enabling GitHub Pages, an empty commit (21d7501) w
 
 ## Prevention
 
-Checked on 2026-12-17 through the GitHub API (read-only):
+Checked through the GitHub API (read-only) on 2026-12-17:
 
-- No repository ruleset exists (`GET /repos/{owner}/{repo}/rulesets` returns an empty list, and no rules apply to `main`).
-- Classic branch protection on `main` requires a pull request (0 approvals), and blocks force pushes and branch deletion.
-- `enforce_admins` is `false`. **A direct push to `main` with an admin token is therefore still possible.** The protection would show the same bypass notice and allow the push.
+- No repository ruleset exists. Protection comes from classic branch protection on `main`.
+- Earlier that day, the branch protection required a pull request (0 approvals) and blocked force pushes and deletion, but `enforce_admins` was `false`. A direct push with an admin token would still have succeeded, the same way this one did.
+- Later the same day, "Do not allow bypassing the above settings" was turned on. `enforce_admins` now reads `true`, so the pull request requirement applies to everyone, administrators included. A direct push to `main` is rejected rather than reported as a bypass. Merging a pull request still works, since the rule needs a pull request with 0 approvals.
 
-So today, prevention relies on the process (`workflow_dispatch` for retries, and the never-push-to-main rule in `docs/CONTRIBUTING.md`) rather than on GitHub enforcing it. The remaining action is a repository settings change for the owner. Either enable "Do not allow bypassing the above settings" on the existing branch protection, or replace it with a ruleset on `main` that requires a pull request and has an empty bypass list. Merging pull requests would still work afterwards.
+The platform now enforces what was previously only a rule to follow. `workflow_dispatch` remains the supported way to start a fresh CI run without a commit.
