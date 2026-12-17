@@ -38,7 +38,7 @@ The question it answers: how are attendances and the share of patients waiting o
 | Health Board 2014 - Health Board 2019 (package `geography-codes-and-labels`, resource `652ff726-e676-4a20-abda-435b98dd7bdc`) | Board names and codes, including which codes were superseded and when | Occasional |
 | NRS population estimates by health board (package `population-estimates`, resource `27a72cc8-d6d8-430c-8b4f-3109a9ceadb1`, "Health Board (2019) Population Estimates") | Population, so you can compute attendances per 100,000 | Yearly. 2,025 rows, confirmed via `datastore_search` |
 
-All four are on opendata.nhs.scot, which runs on CKAN and exposes the same API for every dataset. The site and health board lookup resource IDs above were confirmed by `exploration/01_natural_key_check.py`, checks (f) and (g); the population resource ID is still to be confirmed.
+All four are on opendata.nhs.scot, which runs on CKAN and exposes the same API for every dataset. The site and health board lookup resource IDs above were confirmed by `exploration/01_natural_key_check.py`, checks (f) and (g); the population resource ID was confirmed by `exploration/02_population_check.py` (see [ADR 0007](adr/0007-population-grain.md)).
 
 ### Architecture, in the order data flows
 
@@ -381,23 +381,23 @@ Version 1 is a complete, working, tested platform. Version 2 closes the gaps tha
 - [x] Generic, package and singular tests
 - [x] Transformation reconciliation: attendances in raw equal attendances in the fact, per week
 - [x] Year-on-year rule, decided before building it: 364 days earlier (not the same ISO week number), recorded in a decision record - see [ADR 0009](adr/0009-year-on-year-rule.md)
-- [ ] Population rule: each week matched to its own calendar year's population estimate, falling back to the latest available year only when that exact year has no estimate yet (currently 2026); stored as `population_year` in the mart and shown on the dashboard. `fct_board_population` carries `population_year` through (grain confirmed by exploration: natural key `(Year, HB, Sex)`, fact keeps `HB != 'S92000003' AND Sex = 'All'` only - see [ADR 0007](adr/0007-population-grain.md)); `mart_rates` now computes attendances per 100,000 this way - only the dashboard itself is still outstanding
+- [x] Population rule: each week matched to its own calendar year's population estimate, falling back to the latest available year only when that exact year has no estimate yet (currently 2026); stored as `population_year` in the mart and shown on the dashboard. `fct_board_population` carries `population_year` through (grain confirmed by exploration: natural key `(Year, HB, Sex)`, fact keeps `HB != 'S92000003' AND Sex = 'All'` only - see [ADR 0007](adr/0007-population-grain.md)); `mart_rates` computes attendances per 100,000 this way, and the board comparison dashboard names the population year each rate uses
 - [x] Analysis marts with LAG, rolling windows, year-on-year and rates per 100,000. Rolling shares are rolling counts divided by rolling counts, never an average of weekly percentages - `mart_trends` and `mart_rates`, proven with a hand-checked example (ADR 0009, `assert_rolling_share_equals_rolling_counts_divided`)
 - [x] Incremental fact model driven by `_updated_at`, with an 8-week lookback as a safety net
 - [x] `mart_pipeline_health` built from `audit.pipeline_runs` (latest run per source), so `reporter` sees pipeline health without ever being granted access to `audit` directly
 
 **Automation**
-- [ ] GitHub Actions CI: ruff, mypy, sqlfluff (jinja templater for non-dbt SQL, dbt templater for transform/ after dbt deps - see ADR 0010), unit tests, Postgres service, ingest fixtures, dbt build (no freshness check in CI)
-- [x] Dagster assets and weekly schedule. One asset graph (4 ingestion assets, 14 dbt assets, 61 dbt tests as asset checks), weekly on Wednesdays 06:00 Europe/London, retries on the ingestion assets, a run failure sensor. See [ADR 0011](adr/0011-dagster-over-airflow.md)
+- [x] GitHub Actions CI: ruff, mypy, sqlfluff (jinja templater for non-dbt SQL, dbt templater for transform/ after dbt deps - see ADR 0010), unit tests, Postgres service, ingest fixtures, dbt build (no freshness check in CI)
+- [x] Dagster assets and weekly schedule. One asset graph (4 ingestion assets and 14 dbt assets; as of 2026-12-17, 62 of the 66 dbt data tests show as asset checks), weekly on Wednesdays 06:00 Europe/London, retries on the ingestion assets, a run failure sensor. See [ADR 0011](adr/0011-dagster-over-airflow.md)
 - [x] Metabase pages for the Scotland overview, board comparison and pipeline health, with definitions exported through the API (`dashboards/`, built with `make dashboards`). Site drill-down (page 3 in the Serving layer section below) isn't built yet
 
 **Documentation**
 - [x] README with all ten parts and two Mermaid diagrams (architecture, data model). Dashboard screenshots added once Metabase was built
 - [x] Open Government Licence attribution in the README and on the dashboard
 - [x] Governance section and production translation to the Microsoft stack
-- [x] At least four decision records - 10 ADRs
+- [x] At least four decision records - 12 ADRs
 - [ ] Data dictionary for the marts (a standalone, plain-English `docs/data_dictionary.md` - the README's data model section and the published dbt docs cover this partially, but not as its own dedicated document yet)
-- [x] Clean run from a fresh clone, following only the README - verified directly: wiped the database volume, removed .env, followed the README's quick start (`cp .env.example .env`, `make up`, `make run`) exactly, 80/80 dbt tests passed against real live PHS data
+- [x] Clean run from a fresh clone, following only the README - verified with a clone outside Desktop, Documents and Downloads: `make env`, `make up`, `make run` (every dbt model and test passing against live PHS data), `make dashboards`
 
 ### Version 2
 
