@@ -1,10 +1,13 @@
-.PHONY: env up down reset migrate ingest ingest-all ingest-fixtures run dbt-build test lint lint-sql docs dashboards
+.PHONY: env up down reset migrate ingest ingest-all ingest-fixtures run dbt-build test lint lint-sql docs dashboards sqlserver sqlserver-up sqlserver-copy dbt-build-sqlserver compare-targets
 
 # Copies .env.example to .env, filling every empty *_PASSWORD with a
 # random value (head -c /dev/urandom, not openssl or python - already
 # on macOS and Linux by default, so this needs nothing beyond what the
 # Quick start's own Prerequisites already require) and
-# METABASE_ADMIN_EMAIL with admin@example.com. Never overwrites an
+# METABASE_ADMIN_EMAIL with admin@example.com. SQL Server passwords get
+# a fixed -Aa1 suffix on top, since SQL Server refuses a password that
+# lacks three of upper case, lower case, digits and symbols, and a random
+# alphanumeric string occasionally has no digit. Never overwrites an
 # existing .env - a second run leaves whatever values are already
 # there alone.
 env:
@@ -12,7 +15,12 @@ env:
 		echo ".env already exists, leaving it as is"; \
 	else \
 		awk '{ \
-			if ($$0 ~ /_PASSWORD=$$/) { \
+			if ($$0 ~ /^SQLSERVER_.*_PASSWORD=$$/) { \
+				cmd = "head -c16 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c20"; \
+				cmd | getline rnd; \
+				close(cmd); \
+				print $$0 rnd "-Aa1"; \
+			} else if ($$0 ~ /_PASSWORD=$$/) { \
 				cmd = "head -c16 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c20"; \
 				cmd | getline rnd; \
 				close(cmd); \
@@ -32,8 +40,9 @@ up:
 down:
 	docker compose down
 
+# Both profiles, so profiled services' containers and volumes go too.
 reset:
-	docker compose down -v
+	docker compose --profile sqlserver --profile manual down -v
 
 migrate:
 	docker compose run --rm ingestion python -m ae_pipeline.migrate
@@ -140,3 +149,28 @@ docs:
 dashboards:
 	docker compose up -d postgres metabase
 	docker compose run --rm dashboards
+
+# SQL Server as a second dbt target (ADR 0013). Only the dbt layer runs
+# there: ingestion, Dagster and Metabase stay on Postgres, and
+# sqlserver-copy brings across what dbt reads. Needs `make run` first.
+sqlserver: sqlserver-up sqlserver-copy dbt-build-sqlserver compare-targets
+
+sqlserver-up:
+	docker compose --profile sqlserver up -d --wait sqlserver
+	docker compose --profile sqlserver run --rm sqlserver-init
+
+sqlserver-copy:
+	docker compose run --rm ingestion python tools/sqlserver_copy.py
+
+# Its own target path, so the Postgres build's manifest in transform/target,
+# which Dagster reads, is never replaced by the SQL Server one.
+dbt-build-sqlserver:
+	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt bash -c "cd transform && dbt deps && dbt build --target sqlserver --target-path target_sqlserver"
+
+# Same checksums on both targets (row counts, sums of every measure, and
+# so on - see tools/target_checksums.py), failing on any difference.
+compare-targets:
+	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt bash -c "\
+		python tools/target_checksums.py snapshot --target postgres --out transform/target_sqlserver/checksums_postgres.json && \
+		python tools/target_checksums.py snapshot --target sqlserver --out transform/target_sqlserver/checksums_sqlserver.json && \
+		python tools/target_checksums.py compare transform/target_sqlserver/checksums_postgres.json transform/target_sqlserver/checksums_sqlserver.json"

@@ -61,6 +61,12 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       LOADER_PASSWORD: ${LOADER_PASSWORD}
       CKAN_BASE_URL: ${CKAN_BASE_URL}
+      # Only for tools/sqlserver_copy.py (make sqlserver-copy), as loader.
+      SQLSERVER_HOST: sqlserver
+      SQLSERVER_PORT: 1433
+      SQLSERVER_DB: ${SQLSERVER_DB:-scotland_ae}
+      SQLSERVER_LOADER_PASSWORD: ${SQLSERVER_LOADER_PASSWORD:-}
+      SQLSERVER_TRUST_SERVER_CERTIFICATE: ${SQLSERVER_TRUST_SERVER_CERTIFICATE:-no}
     volumes:
       - .:/app
     depends_on:
@@ -76,10 +82,59 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
       DBT_PROFILES_DIR: /app/transform
+      # The sqlserver dbt target (make dbt-build-sqlserver), as transformer.
+      SQLSERVER_HOST: sqlserver
+      SQLSERVER_PORT: 1433
+      SQLSERVER_DB: ${SQLSERVER_DB:-scotland_ae}
+      SQLSERVER_TRANSFORMER_PASSWORD: ${SQLSERVER_TRANSFORMER_PASSWORD:-}
+      SQLSERVER_TRUST_SERVER_CERTIFICATE: ${SQLSERVER_TRUST_SERVER_CERTIFICATE:-no}
     volumes:
       - .:/app
     depends_on:
       postgres:
+        condition: service_healthy
+
+  # SQL Server 2022, the optional second dbt target (ADR 0013). Behind a
+  # profile so `make up` doesn't start it; `make sqlserver` does. The
+  # image is x86-64 only, so on Apple Silicon it runs under Docker
+  # Desktop's Rosetta emulation. Developer edition: free, not for production.
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
+    platform: linux/amd64
+    profiles: ["sqlserver"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${SQLSERVER_SA_PASSWORD:-}
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  # One-shot: database, schemas, logins and grants (infra/sqlserver). The
+  # SQL Server image has no init-script directory like Postgres's
+  # docker-entrypoint-initdb.d, so this runs sqlcmd from the same image.
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
+    platform: linux/amd64
+    profiles: ["sqlserver"]
+    entrypoint: ["/bin/bash", "/init/init.sh"]
+    environment:
+      SQLCMDPASSWORD: ${SQLSERVER_SA_PASSWORD:-}
+      SQLSERVER_DB: ${SQLSERVER_DB:-scotland_ae}
+      LOADER_PASSWORD: ${SQLSERVER_LOADER_PASSWORD:-}
+      TRANSFORMER_PASSWORD: ${SQLSERVER_TRANSFORMER_PASSWORD:-}
+      REPORTER_PASSWORD: ${SQLSERVER_REPORTER_PASSWORD:-}
+    volumes:
+      - ./infra/sqlserver:/init:ro
+    depends_on:
+      sqlserver:
         condition: service_healthy
 
   # Pinned exact version, not :latest - a Metabase upgrade can change
@@ -261,3 +316,4 @@ volumes:
   postgres_data:
   dagster_db_data:
   metabase_db_data:
+  sqlserver_data:

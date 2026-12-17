@@ -10,6 +10,7 @@ data/landing/
 .pytest_cache/
 .coverage
 transform/target/
+transform/target_sqlserver/
 transform/dbt_packages/
 transform/logs/
 transform/.user.yml
