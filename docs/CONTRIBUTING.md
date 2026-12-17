@@ -7,9 +7,10 @@ The full design and build order live in [docs/BUILD_SPEC.md](BUILD_SPEC.md). Eve
 ## Setup
 
 ```bash
-cp .env.example .env   # fill in the passwords yourself, never commit this file
-make up                 # starts Postgres (and, once built, Dagster/Metabase)
-make run                 # migrate -> ingest every source -> dbt build, in order, stops on first failure
+make env          # creates .env with random passwords, never overwrites an existing one; never commit it
+make up           # starts the warehouse Postgres, Metabase and Dagster
+make run          # migrate -> ingest every source -> dbt build, in order, stops on first failure
+make dashboards   # builds the Metabase dashboards through the API
 ```
 
 `make dbt-build` alone runs just the dbt layer against whatever is already in `raw`. `make test` runs the Python test suite (pytest against a real `testcontainers` Postgres for the integration tests, no mocks for anything that touches the database). `make lint` runs ruff, ruff format check and mypy. `make lint-sql` runs sqlfluff against the dbt SQL with the dbt templater, which needs `make up` first.
@@ -23,11 +24,10 @@ make run                 # migrate -> ingest every source -> dbt build, in order
 
 ## Workflow
 
-Work on feature branches with pull requests, even working alone. Keep changes small and reviewable, and suggest a commit message after each one. Never commit secrets: settings go in `.env` (git-ignored), with the variable names listed in `.env.example`.
+Work on feature branches with pull requests, even working alone. Keep changes small and reviewable. Never commit secrets: settings go in `.env` (git-ignored), with the variable names listed in `.env.example`.
 
 Never push directly to `main`, and never merge your own pull requests without review. A branch ruleset on `main` enforces this at the GitHub level, not just by convention.
 
 ## Known rough edges
 
-- Analysis marts (`mart_trends`, `mart_rates`) and the dashboard aren't connected yet, so `population_year` is carried through `fct_board_population` but isn't shown anywhere.
 - `raw` never deletes. If a source ever withdrew a row entirely rather than revising it, nothing would currently flag it. See the README's limitations section.

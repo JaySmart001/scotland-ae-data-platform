@@ -31,4 +31,4 @@ Searching the PHS CKAN catalogue (`package_search`) for a resource with closure 
 - `dim_site`'s source is `nhs-scotland-accident-emergency-sites` resource `1a4e3f48-3d9b-4769-80e9-3ef6d27852fe`; the generic hospital-codes lookup is not ingested.
 - `dim_site` can carry a `status` (open/closed) attribute directly from the source, useful for the site drill-down dashboard page (showing a site as closed rather than silently absent).
 - Version 2's SCD Type 2 work for `dim_health_board` is scoped to the board dimension's own history, confirmed independent of anything in `ae_weekly`.
-- The NRS population lookup resource ID is still unconfirmed; it should get the same treatment (search, confirm coverage) before it's ingested.
+- The NRS population lookup resource ID is still unconfirmed; it should get the same treatment (search, confirm coverage) before it's ingested. (Since confirmed as `27a72cc8-d6d8-430c-8b4f-3109a9ceadb1` by `exploration/02_population_check.py`, see [ADR 0007](0007-population-grain.md).)

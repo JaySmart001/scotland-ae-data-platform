@@ -124,11 +124,24 @@ Two tests prove the two ways this could still go wrong, not just the one that wa
 
 ## 2026-12-16: the audit table has three statuses, not two, and the watermark write wasn't atomic with the load
 
-Review of the above caught something the summary had understated, not something wrong in the code: describing the watermark as set on every "non-failed" run is dangerously imprecise, because `audit.pipeline_runs` has a third status, `'running'`, set the instant a run starts. A process killed outright - SIGKILL, the container stopped, the host losing power - never reaches `fail_run`, so its row is stuck at `'running'` forever. If the watermark read ever treated "not failed" as the rule instead of an explicit allow-list, that stuck row would look like valid progress and every future run would skip data that was never actually loaded, with nothing erroring to say so. Checking the real SQL (`WHERE status IN ('succeeded', 'skipped')`) confirmed it was already an allow-list, not a blocklist - the bug was only in how I'd described it, not in what it did.
+Rereading how I'd described the fix turned up an imprecision, not a bug in the code: describing the watermark as set on every "non-failed" run is dangerously imprecise, because `audit.pipeline_runs` has a third status, `'running'`, set the instant a run starts. A process killed outright - SIGKILL, the container stopped, the host losing power - never reaches `fail_run`, so its row is stuck at `'running'` forever. If the watermark read ever treated "not failed" as the rule instead of an explicit allow-list, that stuck row would look like valid progress and every future run would skip data that was never actually loaded, with nothing erroring to say so. Checking the real SQL (`WHERE status IN ('succeeded', 'skipped')`) confirmed it was already an allow-list, not a blocklist - the bug was only in how I'd described it, not in what it did.
 
 But restating it precisely surfaced a real gap one level down: the watermark was being written on its own connection, committed separately from (and after) the load's own commit. A crash in that narrow window between the two commits would leave genuinely-loaded data behind a run still reading as `'running'` - not data loss, since the next run would safely reload it, but not what "succeeded" should mean, and confusing to anyone reading the audit table mid-incident. Fixed by splitting the old `finish_run` into `mark_succeeded`, which takes the load's own open connection and does not commit, and `finish_skipped_run`, which keeps its own connection for the skip-only path. `ingest_source` now commits the load and the success record together, once, so a crash before that commit leaves both exactly as they were before the run started, never one without the other.
 
 Added a test that simulates the killed-process case directly rather than hoping the allow-list covers it in theory: call `audit.start_run` with no matching finish or fail, then run `ingest_source` again and confirm it reloads instead of skipping. Also added `is_stuck_running` to `mart_pipeline_health` (`status = 'running' AND now() - started_at > interval '2 hours'`), since a run killed this way has no `error_message` to explain itself on the dashboard - verified live by backdating a test row 3 hours into `'running'` (flags true) and another 5 minutes in (flags false), against a real docker-compose stack with real ingestion data, not just the dbt test suite.
+
+## 2026-12-17: fresh-clone gaps (fix/fresh-clone-gaps)
+
+I cloned the repo into a folder outside Desktop and followed only the README, with nothing from memory. It turned up 17 gaps. The biggest: `.env.example` had eight empty values but the Quick start only named four, Metabase stayed empty because the Quick start never ran `make dashboards`, and that target needed `uv` on the host when Docker was supposed to be the only requirement. Smaller ones included dbt assets landing in a Dagster group called `default`, and two ADRs that existed but weren't listed in the README.
+
+The key decision was making Docker the only Quick-start requirement. `make env` now writes `.env` with random passwords and never overwrites an existing one, and `make dashboards` runs `dashboards/setup.py` in its own one-shot container. That container sits behind a Compose profile, because a service with no profile starts on every `make up`. I only caught that by watching `docker compose ps` after `make up`, not by reading the compose file.
+
+What surprised me was macOS. Cloning into Desktop, Documents or Downloads makes Postgres fail on startup with `could not read from input file: Input/output error`, because macOS blocks Docker Desktop from those folders by default. The error points nowhere near the cause, so the README now has a note about it. I repeated the fresh clone after the fixes (`make env`, `make up`, `make run`, `make dashboards`), and it worked exactly as documented.
+
+Key questions
+
+- Why a second clone, not just re-reading the README? Reading it with the project in my head is how the first 17 gaps got past me.
+- Why a container for `make dashboards`? A reader who has Docker shouldn't also need `uv` just to see the dashboards.
 
 ## 2026-12-17: Version 2 plan (docs/version-2-plan)
 
@@ -141,6 +154,17 @@ Key questions
 - Why SQL Server before Azure? It proves the dbt layer on the database NHS boards actually run, and it costs nothing. Azure needs a cost plan first.
 - Why plan the incident write-ups so early? They're quick, and the source material is all in git history and the learning log while it's still fresh.
 - Does the plan change any Version 1 decision? No. Each item that makes a decision gets its own ADR when it's built.
+
+## 2026-12-17: docs cleanup before Version 2 (docs/pre-v2-cleanup)
+
+I fixed the stale and inaccurate content I found while planning Version 2, so Version 2 starts from docs that match the code. CONTRIBUTING still said `cp .env.example .env` and listed a rough edge (marts not connected to the dashboard) that stopped being true once the dashboards were built. The BUILD_SPEC checklist still had CI and the population rule unchecked, and it counted 10 ADRs. A comment in `dim_date` said PHS publishes against Saturdays, but ADR 0009 found every `week_ending` is a Sunday. This log was also missing its entry for the fresh-clone PR.
+
+The test count had three different figures in three places: 66 in the README, 61 asset checks in ADR 0011, and "80/80" in BUILD_SPEC. None of them was the number of tests. I counted from a fresh `make run`. dbt reports 66 data tests and 1 unit test, 81 nodes once the 14 models are included, and the earlier "80/80" and "81/81" were node counts. I also queried Dagster's GraphQL API, which shows 62 asset checks. The four data tests that aren't checks are the reconciliation-style ones that read a raw source or join several models. They still run inside `dbt build`. The README now says 67 tests, and the ADR and the spec give the asset-check figure with a date, since it'll change as tests are added.
+
+Key questions
+
+- Why put a date on the asset-check count? It's a snapshot of a number that grows. A dated figure stays true, but an undated one goes stale without anyone noticing.
+- Why add a note to ADR 0005 instead of rewriting it? An ADR records what was known when it was written. The note points to ADR 0007, which settled the open question.
 
 ## 2026-12-17: SQL Server as a second dbt target (sqlserver/portable-models)
 

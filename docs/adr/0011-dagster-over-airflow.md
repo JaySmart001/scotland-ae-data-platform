@@ -65,8 +65,15 @@ ever used by `infra/postgres/init` at container startup and by
 - One asset graph, confirmed live: 4 ingestion assets plus 14 dbt
   assets, with `stg_ae_weekly` (and the other three staging models)
   showing `raw.ae_weekly` (and its siblings) as a parent automatically,
-  and 61 dbt tests appearing as asset checks rather than being folded
-  into a model's own pass/fail.
+  and dbt tests appearing as asset checks rather than being folded
+  into a model's own pass/fail. As of 2026-12-17, 62 of the project's
+  66 dbt data tests show as asset checks. The other four
+  (`assert_ae_weekly_components_equal_all`,
+  `assert_boards_sum_to_scotland_population`,
+  `assert_recomputed_percentages_match_phs` and
+  `assert_transformation_reconciliation_per_week`) still run inside
+  the dbt asset's `dbt build`, but aren't listed as checks on any one
+  asset.
 - Running the whole platform by hand (`make run`) and running it on
   Dagster's schedule do exactly the same work in exactly the same order,
   since both paths are, underneath, `ingest_source` then `dbt build` -

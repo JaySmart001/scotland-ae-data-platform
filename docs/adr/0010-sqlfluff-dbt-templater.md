@@ -27,7 +27,7 @@ every model in the project, including `fct_ed_weekly`,
 The `dbt` templater (via the `sqlfluff-templater-dbt` plugin) actually
 compiles the project through dbt itself, so every macro resolves exactly
 as it would in a real `dbt build`. Checked compatibility before adopting
-it, per the brief for this decision: `sqlfluff-templater-dbt==4.6.0`
+it: `sqlfluff-templater-dbt==4.6.0`
 declares `sqlfluff==4.6.0` (exact) and `dbt-core<2,>=1.4.1` as its own
 dependencies; this project already has `sqlfluff==4.6.0` and resolves
 `dbt-core` to `1.12.8` via `dbt-postgres`, both inside that range. `uv

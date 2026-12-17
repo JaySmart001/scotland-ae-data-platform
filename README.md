@@ -10,7 +10,7 @@ An end-to-end ELT platform for Public Health Scotland's weekly Emergency Departm
 | Sources | 4 (weekly A&E activity, A&E sites, health board codes, NRS population estimates) |
 | A&E activity history | around 44,000 rows, week ending 2015-02-22 onward (grows weekly as PHS publishes) |
 | dbt models | 14 (4 staging views, 4 dimensions, 2 facts, 4 marts) |
-| Tests | 66 (generic, package, singular and a dbt unit test) |
+| Tests | 67: 66 data tests (generic, package and singular) plus 1 dbt unit test |
 | Ingestion test coverage | 100% of the Python package, against a real Postgres (`testcontainers`) |
 | CI | ruff, mypy, sqlfluff, pytest, a full dbt build on Postgres and again on SQL Server with the results compared, all on every push |
 | SQL Server | The same dbt project runs on SQL Server 2022, with every staging and mart table matching Postgres on 311 checksums ([ADR 0013](docs/adr/0013-sqlserver-second-dbt-target.md)) |
