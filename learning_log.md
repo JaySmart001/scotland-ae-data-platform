@@ -198,4 +198,4 @@ Key questions
 
 - Why blameless? The useful question is what made the mistake easy, such as having no manual CI trigger, not who made it.
 - Why record the failures that are still open? An incident index that only lists solved problems overstates how settled things are.
-- What's left for the owner? Making branch protection apply to admins (a settings change), and a fix for the Pages artifact lookup, which needs its own change and some runs of evidence.
+- What changed once the write-up existed? Branch protection on `main` was set to apply to administrators, and I confirmed it through the API (`enforce_admins` reads `true`) before changing the write-up's prevention section. The Pages artifact lookup got its own mitigation PR.

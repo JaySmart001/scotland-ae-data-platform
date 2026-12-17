@@ -26,7 +26,7 @@ make dashboards   # builds the Metabase dashboards through the API
 
 Work on feature branches with pull requests, even working alone. Keep changes small and reviewable. Never commit secrets: settings go in `.env` (git-ignored), with the variable names listed in `.env.example`.
 
-Never push directly to `main`, and never merge your own pull requests without review. Branch protection on `main` requires a pull request and blocks force pushes, but it doesn't apply to administrators yet, so for now this is a rule to follow rather than something GitHub enforces (see [the push-to-main incident](incidents/2026-12-15-empty-commit-pushed-to-main.md)). To retry CI, start a fresh run with `gh workflow run ci.yml --ref <branch>`, never a commit.
+Never push directly to `main`, and never merge your own pull requests without review. Branch protection on `main` enforces this for everyone, administrators included: it requires a pull request and blocks direct and force pushes (see [the push-to-main incident](incidents/2026-12-15-empty-commit-pushed-to-main.md)). To retry CI, start a fresh run with `gh workflow run ci.yml --ref <branch>`, never a commit.
 
 ## Known rough edges
 
