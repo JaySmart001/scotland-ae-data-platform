@@ -423,11 +423,13 @@ The same dbt project runs against SQL Server through dbt-sqlserver, as well as P
 
 One file per Version 1 incident in `docs/incidents/`, each with a summary, impact, timeline, root cause, fix and prevention, written from git history, CI runs and the learning log.
 
-- [ ] The testcontainers Postgres failing only in CI, caused by an empty `POSTGRES_PASSWORD` in the job environment
-- [ ] The GitHub Pages deploy failures on `main`
-- [ ] An empty commit pushed directly to `main` to retrigger CI
-- [ ] The change-check watermark that stopped unchanged resources from being skipped ([ADR 0012](adr/0012-change-check-watermark-in-audit.md))
-- [ ] The image's virtual environment hidden by the repository bind mount
+- [x] The testcontainers Postgres failing only in CI, caused by an empty `POSTGRES_PASSWORD` in the job environment
+- [x] The GitHub Pages deploy failures on `main`
+- [x] An empty commit pushed directly to `main` to retrigger CI
+- [x] The change-check watermark that stopped unchanged resources from being skipped ([ADR 0012](adr/0012-change-check-watermark-in-audit.md))
+- [x] The image's virtual environment hidden by the repository bind mount
+- [x] The SQL Server image corrupted while the development machine's disk was full
+- [x] An index in `docs/incidents/README.md`, linked from the README
 
 #### 2.3 Power BI report
 

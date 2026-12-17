@@ -187,3 +187,15 @@ Key questions
 - Why `TrustServerCertificate=yes` locally? The container's certificate is self-signed. The connection is still encrypted, but the client skips verifying the server, which is fine on one machine and wrong in production.
 - Is a T-SQL compatibility package needed? Not for dbt_utils, because dbt-sqlserver implements the macros it dispatches to. dbt_expectations needed one macro overridden, since tsql-utils has been archived since 2024.
 - Why real rows for the CI fixtures? Invented numbers would test that the SQL runs. Real ones also catch anything about the real data's shape, like a site with no 'New planned' rows in some weeks.
+
+## 2026-12-17: incident write-ups (docs/incident-writeups)
+
+I wrote up six incidents from building this project in `docs/incidents/`, each with a summary, impact, timeline, root cause, fix and prevention. The timelines come from git commit times, the CI run and job APIs (down to the second a step failed), and the secrets API for when the CI secrets were created. Anything I couldn't time exactly, such as when a bug was first noticed, is labelled as such rather than estimated.
+
+Going back to the CI logs changed two stories I thought I knew. First, the GitHub Pages failures weren't one problem but three. The later, intermittent one has a precise signature: the upload step logs the artifact as finalised, and well under a second later the deploy step lists the run's artifacts and doesn't find it. That has now happened 4 times in 11 deploys, including after the #17 merge earlier today, and it isn't fixed. Second, and more important, the write-up on the push to `main` was going to say a ruleset now prevents it. Checking the API read-only showed there is no ruleset. There's classic branch protection that requires a pull request, but it doesn't apply to admins, so the same push would still succeed today. `CONTRIBUTING.md` claimed a ruleset enforced this, and I've corrected it. A prevention section that describes what was intended, rather than what's configured, is worse than none.
+
+Key questions
+
+- Why blameless? The useful question is what made the mistake easy, such as having no manual CI trigger, not who made it.
+- Why record the failures that are still open? An incident index that only lists solved problems overstates how settled things are.
+- What's left for the owner? Making branch protection apply to admins (a settings change), and a fix for the Pages artifact lookup, which needs its own change and some runs of evidence.
