@@ -1,0 +1,66 @@
+/// One row per calendar day (marts.dim_date), marked as the model's date
+/// table. Facts relate on the date itself, so date filters and the
+/// DATESINPERIOD and DATEADD measures all work on full_date.
+table dim_date
+	dataCategory: Time
+
+	column full_date
+		dataType: dateTime
+		isKey
+		formatString: dd mmm yyyy
+		summarizeBy: none
+		sourceColumn: full_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column iso_year
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: iso_year
+
+	column iso_week
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: iso_week
+
+	column month_number
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: month_number
+
+	column quarter_number
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: quarter_number
+
+	/// April to March, labelled by its starting year: January 2025 is in 2024.
+	column financial_year
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: financial_year
+
+	/// December, January or February.
+	column is_winter
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_winter
+
+	partition dim_date = m
+		mode: import
+		source =
+				let
+					Source = Sql.Database(SqlServer, SqlDatabase),
+					Mart = Source{[Schema = "marts", Item = "dim_date"]}[Data],
+					Kept = Table.SelectColumns(Mart, {
+						"full_date", "iso_year", "iso_week", "month_number",
+						"quarter_number", "financial_year", "is_winter"
+					})
+				in
+					Kept
+
+	annotation PBI_ResultType = Table

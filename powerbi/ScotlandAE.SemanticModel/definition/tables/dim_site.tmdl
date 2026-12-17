@@ -1,0 +1,53 @@
+/// One row per A&E site, current values only (marts.dim_site).
+table dim_site
+
+	column site_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: site_key
+
+	column site_code
+		dataType: string
+		summarizeBy: none
+		sourceColumn: site_code
+
+	column site_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: site_name
+
+	column health_board_code
+		dataType: string
+		summarizeBy: none
+		sourceColumn: health_board_code
+
+	column postcode
+		dataType: string
+		summarizeBy: none
+		sourceColumn: postcode
+
+	column department_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: department_type
+
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	partition dim_site = m
+		mode: import
+		source =
+				let
+					Source = Sql.Database(SqlServer, SqlDatabase),
+					Mart = Source{[Schema = "marts", Item = "dim_site"]}[Data],
+					Kept = Table.SelectColumns(Mart, {
+						"site_key", "site_code", "site_name", "health_board_code",
+						"postcode", "department_type", "status"
+					})
+				in
+					Kept
+
+	annotation PBI_ResultType = Table

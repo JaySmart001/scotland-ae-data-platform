@@ -1,0 +1,35 @@
+/// One row per current health board (marts.dim_health_board).
+table dim_health_board
+
+	column board_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: board_key
+
+	column board_code
+		dataType: string
+		summarizeBy: none
+		sourceColumn: board_code
+
+	column board_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: board_name
+
+	column country
+		dataType: string
+		summarizeBy: none
+		sourceColumn: country
+
+	partition dim_health_board = m
+		mode: import
+		source =
+				let
+					Source = Sql.Database(SqlServer, SqlDatabase),
+					Mart = Source{[Schema = "marts", Item = "dim_health_board"]}[Data],
+					Kept = Table.SelectColumns(Mart, {"board_key", "board_code", "board_name", "country"})
+				in
+					Kept
+
+	annotation PBI_ResultType = Table

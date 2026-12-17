@@ -82,11 +82,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
       DBT_PROFILES_DIR: /app/transform
-      # The sqlserver dbt target (make dbt-build-sqlserver), as transformer.
+      # The sqlserver dbt target (make dbt-build-sqlserver), as transformer,
+      # and the read-only checks in tools/ that connect as reporter.
       SQLSERVER_HOST: sqlserver
       SQLSERVER_PORT: 1433
       SQLSERVER_DB: ${SQLSERVER_DB:-scotland_ae}
       SQLSERVER_TRANSFORMER_PASSWORD: ${SQLSERVER_TRANSFORMER_PASSWORD:-}
+      SQLSERVER_REPORTER_PASSWORD: ${SQLSERVER_REPORTER_PASSWORD:-}
       SQLSERVER_TRUST_SERVER_CERTIFICATE: ${SQLSERVER_TRUST_SERVER_CERTIFICATE:-no}
     volumes:
       - .:/app
@@ -106,8 +108,11 @@ services:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
       MSSQL_SA_PASSWORD: ${SQLSERVER_SA_PASSWORD:-}
+    # Loopback only by default. SQLSERVER_BIND_ADDRESS opts in to the
+    # Mac's address on a VM network so Power BI in a Windows VM can
+    # connect; make sqlserver-up refuses anything wider (ADR 0014).
     ports:
-      - "127.0.0.1:1433:1433"
+      - "${SQLSERVER_BIND_ADDRESS:-127.0.0.1}:1433:1433"
     volumes:
       - sqlserver_data:/var/opt/mssql
     healthcheck:

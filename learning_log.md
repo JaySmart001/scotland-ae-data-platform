@@ -211,3 +211,21 @@ Key questions
 - Why both a pause and a retry? The pause should prevent most failures. The retry covers a slow day, and its warning shows if the pause is too short.
 - Why not `continue-on-error` on the whole job? That would hide a real deploy failure. Only the first attempt is allowed to fail, and the retry's result decides the job.
 - Why no ADR? It's a CI mitigation for a third-party timing issue, recorded in its incident write-up. No design decision changed.
+
+## 2026-12-17: a Power BI model on the SQL Server marts (feature/powerbi-semantic-model)
+
+I wrote the whole Power BI semantic model as text before ever opening Power BI. That means seven tables, six relationships, every DAX measure and two parameters, as TMDL in `powerbi/`. Power BI Desktop runs only on Windows and I'm on an Apple Silicon Mac, so it'll run in a Windows VM. Writing the model first means the VM is only for refreshing and drawing visuals, and the model can be reviewed in a diff like any other code. It reads the SQL Server marts as `reporter`, the login that can read `marts` and nothing else.
+
+The key decision was the network. SQL Server is on `127.0.0.1`, which a VM can't reach, and the easy fix, binding to `0.0.0.0`, would put it on my Wi-Fi network too. Instead `SQLSERVER_BIND_ADDRESS` can publish it on the Mac's address on the VM's virtual network, and a check in `make sqlserver-up` refuses anything else. The case I nearly missed is that my Wi-Fi address is private as well, so "private address" isn't enough. The check also needs the address to belong to a VM interface (`bridge100`, `vmnet*`, `vnic*`), and it refuses `en0` by name.
+
+What surprised me was how much I could check without Windows. Microsoft's Tabular Object Model library runs on .NET on the Mac and parses TMDL. On the first try it rejected a `///` description I'd put on a model annotation, which Power BI would have refused too. The report files validate against Microsoft's published JSON schemas. What I can't check is the DAX, so the parity tool recomputes what each measure should return for two boards and Scotland in seven awkward weeks, in Python, using the DAX's own definitions. It first compares its date windows with `mart_trends`' row windows on all 8,624 board-weeks, so a gap in the data can't quietly make the two disagree.
+
+Proving `reporter`'s limits also turned up something I'd forgotten: the staging models are views, so my first version of the check said there was nothing in `staging`. And a view in `marts` would be its own leak. Every schema is owned by `dbo`, so ownership chaining would let `reporter` read through a view into `raw`. The check now fails on any view in `marts`. Widening the grants on purpose made it report every leak.
+
+Key questions
+
+- Why not just bind to `0.0.0.0` with strong passwords? Then anyone on the same network can try them. A VM network only reaches this Mac and its VMs.
+- Why join the facts to `dim_date` on the date rather than `date_key`? Power BI's time intelligence functions work on the marked date table's date column, and filtering that column clears other date filters, which is what a rolling window needs.
+- Why do rolling measures count weeks rather than trust the 28 days? `mart_trends` returns null until a window is full, so the measure does the same: blank unless all 4 (or 13) weeks have data.
+- Why keep the population rule in SQL? It's subtle (each week's own year, falling back to the latest published one), and writing it twice is how two numbers end up disagreeing.
+- What's still unproven? Opening the project in Power BI Desktop, the DAX itself, and Docker publishing on the VM's address. All three need the VM.

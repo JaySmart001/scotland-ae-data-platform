@@ -435,10 +435,12 @@ One file per Version 1 incident in `docs/incidents/`, each with a summary, impac
 
 Power BI Desktop only runs on Windows, so the report itself is built by hand there. Everything else is prepared in the repository first.
 
-- [ ] Semantic model design: tables, relationships, and the grain of each table
-- [ ] DAX measures that mirror the marts' logic, with shares computed from summed counts, never by averaging percentages
-- [ ] Instructions for connecting to the warehouse as the `reporter` role
-- [ ] A checklist for the report pages, then the report itself, with screenshots in the README
+- [x] Semantic model design: tables, relationships, and the grain of each table, written as TMDL in `powerbi/` ([ADR 0014](adr/0014-powerbi-on-sqlserver-marts.md))
+- [x] DAX measures that mirror the marts' logic, with shares computed from summed counts, never by averaging percentages, plus expected values and a DAX query to check them (`make powerbi-parity`)
+- [x] Instructions for connecting to the SQL Server marts as `reporter` from a Windows VM, with SQL Server published on the VM network only by opt-in (`docs/powerbi/README.md`), and a check that `reporter` can read `marts` and nothing else
+- [x] A checklist for the report pages
+- [ ] The connection proven from the VM, the model refreshed and the parity query matching
+- [ ] The report pages themselves, with screenshots in the README
 
 #### 2.4 Azure deployment and one Azure Data Factory pipeline
 

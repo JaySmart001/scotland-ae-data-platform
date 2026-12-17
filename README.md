@@ -12,7 +12,7 @@ An end-to-end ELT platform for Public Health Scotland's weekly Emergency Departm
 | dbt models | 14 (4 staging views, 4 dimensions, 2 facts, 4 marts) |
 | Tests | 76: 75 data tests (generic, package and singular) plus 1 dbt unit test |
 | Ingestion test coverage | 100% of the Python package, against a real Postgres (`testcontainers`) |
-| CI | ruff, mypy, sqlfluff, pytest, a full dbt build on Postgres and again on SQL Server with the results compared, all on every push, against 70 weeks of real PHS rows for two boards so every rolling and year-on-year figure has values |
+| CI | ruff, mypy, sqlfluff, pytest, a full dbt build on Postgres and again on SQL Server with the results compared, the Power BI model and `reporter`'s permissions checked against SQL Server, all on every push, against 70 weeks of real PHS rows for two boards so every rolling and year-on-year figure has values |
 | SQL Server | The same dbt project runs on SQL Server 2022, with every staging and mart table matching Postgres on 311 checksums ([ADR 0013](docs/adr/0013-sqlserver-second-dbt-target.md)) |
 | Dashboards | 3 (Scotland overview, board comparison, pipeline health), built from `dashboards/*.json` with `make dashboards` |
 | Orchestration | Dagster, one asset graph from ingestion through dbt, weekly schedule plus a failure sensor |
@@ -80,10 +80,16 @@ make dashboards             # builds all three Metabase dashboards through the A
 | `make dashboards` | builds every Metabase dashboard from `dashboards/*.json` through the API, in its own container - no clicking, no uv required |
 | `make reset` | tears everything down, including the database volumes |
 | `make sqlserver` | runs the dbt layer on SQL Server too: starts it, copies `raw` and `audit` across, builds and tests, then compares every table with Postgres (needs `make run` first) |
+| `make powerbi-check` | checks the Power BI model in `powerbi/` against the SQL Server marts it imports (needs `make sqlserver` first) |
+| `make powerbi-parity` | writes the values the Power BI measures should return, and the DAX query that checks them |
 
 ### The dbt layer on SQL Server
 
 NHS Scotland boards mostly run SQL Server, so the same dbt project also runs on SQL Server 2022 as a second target. Only the dbt layer runs there. Ingestion, Dagster and Metabase stay on Postgres, and `make sqlserver` copies across the tables dbt reads. It then runs `dbt build --target sqlserver` and compares row counts and sums of every measure in every staging and mart table against Postgres, failing on any difference. CI does the same on every push. SQL Server sits behind a Compose profile, so `make up` doesn't start it. The image is x86-64 only, so on Apple Silicon it runs under Docker Desktop's Rosetta emulation. If your `.env` predates this, copy the `SQLSERVER_` lines from `.env.example` and fill in the passwords. Each one needs upper case, lower case and a digit. See [ADR 0013](docs/adr/0013-sqlserver-second-dbt-target.md) for the decisions and every difference I found between the two databases.
+
+### Power BI
+
+The Power BI model reads the SQL Server marts as `reporter`, which can read `marts` and nothing else. `make sqlserver` now ends by proving that, trying every table in the database as `reporter`. The whole semantic model is in the repository as TMDL text (`powerbi/ScotlandAE.SemanticModel/`): a star schema in Import mode, `dim_date` marked as the date table, and DAX measures that mirror the marts. Shares are always computed from summed counts, rolling windows are blank until full, year-on-year looks 364 days back, and rates divide by the population of the same board-weeks. Power BI Desktop only runs on Windows, so it runs in a VM, and SQL Server can be published on the Mac's VM network address by setting `SQLSERVER_BIND_ADDRESS`. `make sqlserver-up` refuses any address that would reach beyond the Mac. Connection steps, the measures, the parity check and the page checklist are in [docs/powerbi](docs/powerbi/README.md), and the decisions are in [ADR 0014](docs/adr/0014-powerbi-on-sqlserver-marts.md). The report pages are still to be built in Power BI Desktop, and no data is ever committed (`*.pbix` and the project's data cache are ignored).
 
 ## Data model
 
@@ -234,7 +240,7 @@ This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft
 | `psycopg` + `ON CONFLICT ... DO UPDATE` | `MERGE` |
 | dbt-postgres | dbt-sqlserver: proven, same project, `make sqlserver`. dbt-fabric for Fabric, not tried |
 | Dagster | Azure Data Factory or a Fabric pipeline (see [ADR 0011](docs/adr/0011-dagster-over-airflow.md) for the gap between them) |
-| Metabase | Power BI |
+| Metabase | Power BI: the semantic model is built on the SQL Server marts ([ADR 0014](docs/adr/0014-powerbi-on-sqlserver-marts.md)); the report pages are next |
 | GitHub Actions | Azure DevOps Pipelines |
 
 ## Limitations and next steps

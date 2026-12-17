@@ -1,0 +1,109 @@
+/// One row per board and week (marts.mart_rates): the population each
+/// week's rate uses. The rule for picking it (the week's own calendar year,
+/// or the board's latest year when that year has no estimate yet) stays in
+/// SQL, so the model never re-implements it.
+table mart_rates
+
+	/// Weekly attendances per 100,000 people: summed attendances over the
+	/// summed population of the same board-weeks. For one board-week that is
+	/// mart_rates' own figure, unrounded. Across boards it is Scotland's
+	/// rate, from the boards' populations in that week. Across several weeks
+	/// it is the average weekly rate, because each week's population is
+	/// counted once per week.
+	measure 'Attendances per 100,000' = DIVIDE(SUM(mart_rates[attendances]) * 100000, SUM(mart_rates[population]))
+		formatString: #,0.0
+		displayFolder: Rates
+
+	/// Population for a single week: the boards in context, summed. Blank
+	/// over several weeks, where adding populations together would mean nothing.
+	measure Population = IF(DISTINCTCOUNT(mart_rates[week_ending]) = 1, SUM(mart_rates[population]))
+		formatString: #,0
+		displayFolder: Rates
+
+	measure 'Population years used' =
+			CONCATENATEX(
+				VALUES(mart_rates[population_year]),
+				mart_rates[population_year],
+				", ",
+				mart_rates[population_year], ASC
+			)
+		displayFolder: Rates
+
+	/// Caption for any rate visual, as on the Metabase board comparison page.
+	measure 'Population estimate caption' =
+			VAR Years = [Population years used]
+			VAR UsesFallback =
+				CALCULATE(COUNTROWS(mart_rates), mart_rates[used_fallback_population_year] = TRUE()) > 0
+			RETURN
+				IF(
+					NOT ISBLANK(Years),
+					"Population estimate: " & Years
+						& IF(UsesFallback, " (latest available: PHS's population lookup doesn't yet cover the current year)")
+				)
+		displayFolder: Rates
+
+	measure 'Attendances per 100,000, latest week' =
+			VAR Latest = [Latest week ending]
+			RETURN CALCULATE([Attendances per 100,000], dim_date[full_date] = Latest)
+		formatString: #,0.0
+		displayFolder: Board comparison
+
+	measure 'Population estimate caption, latest week' =
+			VAR Latest = [Latest week ending]
+			RETURN CALCULATE([Population estimate caption], dim_date[full_date] = Latest)
+		displayFolder: Board comparison
+
+	column board_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: board_key
+
+	column week_ending
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: week_ending
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column attendances
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: attendances
+
+	column population
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: population
+
+	column population_year
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: population_year
+
+	column used_fallback_population_year
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: used_fallback_population_year
+
+	partition mart_rates = m
+		mode: import
+		source =
+				let
+					Source = Sql.Database(SqlServer, SqlDatabase),
+					Mart = Source{[Schema = "marts", Item = "mart_rates"]}[Data],
+					Kept = Table.SelectColumns(Mart, {
+						"board_key", "week_ending", "attendances", "population",
+						"population_year", "used_fallback_population_year"
+					})
+				in
+					Kept
+
+	annotation PBI_ResultType = Table

@@ -1,4 +1,4 @@
-.PHONY: env up down reset migrate ingest ingest-all ingest-fixtures run dbt-build test lint lint-sql docs dashboards sqlserver sqlserver-up sqlserver-copy dbt-build-sqlserver compare-targets
+.PHONY: env up down reset migrate ingest ingest-all ingest-fixtures run dbt-build test lint lint-sql docs dashboards sqlserver sqlserver-up sqlserver-copy dbt-build-sqlserver compare-targets sqlserver-reporter-check powerbi-check powerbi-parity
 
 # Copies .env.example to .env, filling every empty *_PASSWORD with a
 # random value (head -c /dev/urandom, not openssl or python - already
@@ -153,9 +153,13 @@ dashboards:
 # SQL Server as a second dbt target (ADR 0013). Only the dbt layer runs
 # there: ingestion, Dagster and Metabase stay on Postgres, and
 # sqlserver-copy brings across what dbt reads. Needs `make run` first.
-sqlserver: sqlserver-up sqlserver-copy dbt-build-sqlserver compare-targets
+sqlserver: sqlserver-up sqlserver-copy dbt-build-sqlserver compare-targets sqlserver-reporter-check
 
+# The port is published on 127.0.0.1 unless SQLSERVER_BIND_ADDRESS says
+# otherwise, and the check refuses any address beyond a VM network on
+# this Mac (ADR 0014).
 sqlserver-up:
+	sh infra/sqlserver/check_bind_address.sh
 	docker compose --profile sqlserver up -d --wait sqlserver
 	docker compose --profile sqlserver run --rm sqlserver-init
 
@@ -174,3 +178,20 @@ compare-targets:
 		python tools/target_checksums.py snapshot --target postgres --out transform/target_sqlserver/checksums_postgres.json && \
 		python tools/target_checksums.py snapshot --target sqlserver --out transform/target_sqlserver/checksums_sqlserver.json && \
 		python tools/target_checksums.py compare transform/target_sqlserver/checksums_postgres.json transform/target_sqlserver/checksums_sqlserver.json"
+
+# reporter is the login Power BI uses: it must read every marts table and
+# nothing else (ADR 0014). Tries each table and view as reporter.
+sqlserver-reporter-check:
+	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt python -m tools.sqlserver_reporter_check
+
+# The Power BI model in powerbi/ against the live marts, as reporter: every
+# imported column exists with a compatible type, every one side is unique.
+powerbi-check:
+	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt python -m tools.powerbi_model_check
+
+# Expected values for the Power BI measures, and the DAX query that should
+# reproduce them, from the SQL Server data Power BI last refreshed from.
+powerbi-parity:
+	docker compose run --rm --user "$$(id -u):$$(id -g)" dbt python -m tools.powerbi_parity \
+		--markdown docs/powerbi/parity_expected.md \
+		--dax powerbi/ScotlandAE.SemanticModel/DAXQueries/Parity.dax
