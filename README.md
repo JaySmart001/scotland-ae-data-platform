@@ -80,7 +80,7 @@ make dashboards             # builds all three Metabase dashboards through the A
 | `make dashboards` | builds every Metabase dashboard from `dashboards/*.json` through the API, in its own container - no clicking, no uv required |
 | `make reset` | tears everything down, including the database volumes |
 | `make sqlserver` | runs the dbt layer on SQL Server too: starts it, copies `raw` and `audit` across, builds and tests, then compares every table with Postgres (needs `make run` first) |
-| `make powerbi-check` | checks the Power BI model in `powerbi/` against the SQL Server marts it imports (needs `make sqlserver` first) |
+| `make powerbi-check` | checks the Power BI model in `powerbi/` against the rules Power BI enforces on opening it, and against the SQL Server marts it imports (needs `make sqlserver` first) |
 | `make powerbi-parity` | writes the values the Power BI measures should return, and the DAX query that checks them |
 
 ### The dbt layer on SQL Server

@@ -38,7 +38,7 @@ Every share is a ratio of summed counts, never an average of shares, so it's rig
 
 | Measure | Definition | Matches |
 |---|---|---|
-| `Attendances`, `Within 4 hours`, `Over 4/8/12 hours` | `SUM` of the fact's counts | `mart_board_weekly` summed |
+| `Total attendances`, `Within 4 hours`, `Over 4/8/12 hours` | `SUM` of the fact's counts | `mart_board_weekly` summed |
 | `Share within 4 hours` | `DIVIDE(within, attendances)`, blank on zero | `safe_percentage` |
 | `Rolling 4w attendances` / `within 4 hours` / `share` | The 28 days up to the latest week in context. Blank unless all 4 weeks have data | `mart_trends.rolling_4w_*` |
 | `Rolling 13w ...` | The same over 91 days and 13 weeks | `mart_trends.rolling_13w_*` |
@@ -47,7 +47,7 @@ Every share is a ratio of summed counts, never an average of shares, so it's rig
 | `WoW change ...` | The same, 7 days back | `wow_change_*` |
 | `Board rank by 13w share` | `RANKX` over the boards on the page, highest first, ties share a rank | the Metabase board comparison's ordering |
 | `Attendances per 100,000` | Summed attendances over the summed population of the same board-weeks | `mart_rates.attendances_per_100k`, unrounded |
-| `Population` | The boards' summed population, for one week only | |
+| `Weekly population` | The boards' summed population, for one week only. Not `Population`, because a measure can't share a name with a column, and `mart_rates` has a `population` column | |
 | `Population estimate caption` | The years used, and the fallback note when a week used the latest available year | the Metabase "Population estimate" card |
 | `Latest week ending` | The latest week in the model, ignoring filters | the "Latest week ending" card |
 | `... , latest week` | The rolling share, rank, rate and caption at the latest week, whatever the page's date filter | the board comparison page |
@@ -154,7 +154,17 @@ DAX runs only inside Power BI, so the measures are checked the way the SQL Serve
    Before writing anything, it compares its date-window sums and prior-year values with `mart_trends` for every board-week, and fails if they differ.
 3. In Power BI's DAX query view, open the `Parity` tab, or paste the `.dax` file into a new tab if the tab doesn't appear, and run it. Its two result tables (boards, then Scotland) should equal the markdown table to 4 decimal places. A difference means a measure is wrong.
 
-`make powerbi-check`, run in CI, separately checks that every column the model imports exists in the marts with a compatible type and that every column on the one side of a relationship is unique.
+`make powerbi-check`, run in CI, checks the model against rules Power BI Desktop enforces when it opens a project, which Microsoft's Tabular Object Model library doesn't. The library parses, validates and writes back a model with a measure named like a column without complaint, and Desktop then refuses to open it. Without a database, the check confirms that:
+
+- table names, column names within a table and measure names across the model are unique, ignoring case, and no measure shares a name with any column
+- every relationship joins existing columns of the same type, with at most one active relationship between two tables and no two active filter paths between any pair of tables
+- exactly one table is marked as the date table, with one `dateTime` key column
+- every `table[column]` and `[measure]` in the measures and in `Parity.dax` exists, brackets balance, and no measures refer to each other in a cycle
+- each partition's query returns exactly the model's columns, and `model.tmdl` lists every table and query
+
+Then, as `reporter`, it checks that every imported column exists in the marts with a compatible type, that the one side of every relationship is unique and every many-side value has a match, and that `dim_date`'s dates are unique, never null and have no gaps, which Power BI requires of a marked date table.
+
+The DAX is still only parsed by Power BI itself: a misspelt function or a wrong argument shows up when the project opens.
 
 ## Page checklist
 
@@ -167,7 +177,7 @@ Each page mirrors a Metabase dashboard (`dashboards/*.json`), and every page car
 
 **Scotland overview** (no board filter):
 
-- [ ] Line: `Attendances` by `dim_date[full_date]`
+- [ ] Line: `Total attendances` by `dim_date[full_date]`
 - [ ] Line: `Share within 4 hours` by week
 - [ ] Line: `Over 8 hours` and `Over 12 hours` by week
 - [ ] Line: `Share within 4 hours` and `Rolling 13w share within 4 hours` by week
@@ -187,6 +197,6 @@ Then: run the parity query, take a screenshot of each page for the README, and c
 
 ## Not verified yet
 
-- Opening the project in Power BI Desktop. The TMDL was parsed and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), and the report files validate against Microsoft's published JSON schemas. The DAX itself is only parsed when Power BI loads the model.
+- Opening the project in Power BI Desktop. The first attempt (Desktop 2.161.851.0, December 2026) failed with `PFE_XL_MEASURE_COLUMN_ALREADY_EXIST`, because a measure was named like a column. That's fixed, and `make powerbi-check` now covers it, but the fixed model hasn't been opened yet. The TMDL is parsed, validated and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), and the report files validate against Microsoft's published JSON schemas. The DAX itself is only parsed when Power BI loads the model.
 - A connection from Windows to SQL Server. On the Mac side, Docker Desktop publishes on a VM network address: a throwaway container published on `172.16.27.1` (Fusion's NAT network, `bridge101`) answered there and refused connections on `127.0.0.1` and on the Wi-Fi address, and `make sqlserver-up`'s check accepted that address. Nothing has connected from inside the VM yet.
 - Fusion shared folders in a Windows on Arm VM (see [Getting the project into Windows](#getting-the-project-into-windows)).

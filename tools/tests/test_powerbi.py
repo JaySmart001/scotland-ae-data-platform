@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
+from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -24,8 +26,8 @@ DEFINITION = POWERBI / "ScotlandAE.SemanticModel" / "definition"
 
 
 def test_model_imports_the_planned_tables_from_marts() -> None:
-    tables, one_sides = mc.parse_model()
-    assert {t.name: t.mart for t in tables} == {
+    model = mc.parse_model()
+    assert {t.name: t.mart for t in model.tables} == {
         "dim_attendance_category": "dim_attendance_category",
         "dim_date": "dim_date",
         "dim_health_board": "dim_health_board",
@@ -34,7 +36,7 @@ def test_model_imports_the_planned_tables_from_marts() -> None:
         "mart_pipeline_health": "mart_pipeline_health",
         "mart_rates": "mart_rates",
     }
-    assert sorted(one_sides) == [
+    assert sorted((r.to_table, r.to_column) for r in model.relationships) == [
         ("dim_attendance_category", "attendance_category_key"),
         ("dim_date", "full_date"),
         ("dim_date", "full_date"),
@@ -45,8 +47,14 @@ def test_model_imports_the_planned_tables_from_marts() -> None:
 
 
 def test_renamed_columns_map_back_to_their_mart_columns() -> None:
-    tables = {t.name: t for t in mc.parse_model()[0]}
-    assert tables["mart_pipeline_health"].columns["started_at_utc"] == ("dateTime", "started_at")
+    table = mc.parse_model().table("mart_pipeline_health")
+    assert table is not None
+    column = table.columns["started_at_utc"]
+    assert (column.data_type, column.source, column.mart_column) == (
+        "dateTime",
+        "started_at_utc",
+        "started_at",
+    )
 
 
 def test_every_key_column_is_hidden() -> None:
@@ -109,23 +117,172 @@ def test_model_definition_is_not_ignored() -> None:
     )
 
 
-# The model check.
+# The model check: Power BI's rules, without a database.
 
 
-def test_check_reports_missing_columns_wrong_types_and_duplicate_keys() -> None:
-    table = mc.ModelTable(
-        "dim_date", "dim_date", {"full_date": ("dateTime", "full_date"), "x": ("string", "x")}
-    )
+def test_committed_model_passes_every_power_bi_rule() -> None:
+    assert mc.lint(mc.parse_model()) == []
+
+
+@pytest.fixture
+def broken(tmp_path: Path) -> Callable[[str, str, str], list[str]]:
+    """Copies the model, makes one substitution in one file, and lints the copy."""
+    shutil.copytree(POWERBI / "ScotlandAE.SemanticModel", tmp_path / "model")
+    root = tmp_path / "model"
+
+    def lint_with(file: str, old: str, new: str) -> list[str]:
+        path = root / file
+        text = path.read_text()
+        assert old in text, f"{old!r} isn't in {file}"
+        path.write_text(text.replace(old, new, 1))
+        return mc.lint(mc.parse_model(root / "definition", root / "DAXQueries"))
+
+    return lint_with
+
+
+RATES = "definition/tables/mart_rates.tmdl"
+FACT = "definition/tables/fct_ed_weekly.tmdl"
+
+
+@pytest.mark.parametrize(
+    ("file", "old", "new", "expected"),
+    [
+        # The error Power BI Desktop gave: a measure named like a column in its own table.
+        (
+            RATES,
+            "measure 'Weekly population' =",
+            "measure Population =",
+            "measure mart_rates[Population] has the same name as the column mart_rates[population]",
+        ),
+        # And in another table.
+        (
+            FACT,
+            "measure 'Total attendances' =",
+            "measure Attendances =",
+            "measure fct_ed_weekly[Attendances] has the same name as the column mart_rates[attendances]",
+        ),
+        (
+            RATES,
+            "measure 'Population years used' =",
+            "measure 'Within 4 Hours' =",
+            "measure name 'within 4 hours' is used 2 times",
+        ),
+        (
+            FACT,
+            "DIVIDE([Within 4 hours], [Total attendances])",
+            "DIVIDE([Within 4 hours], [Attendance])",
+            "fct_ed_weekly[Share within 4 hours]: [Attendance] isn't a measure",
+        ),
+        (
+            FACT,
+            "SUM(fct_ed_weekly[number_over_4_hours])",
+            "SUM(fct_ed_weekly[number_over_4_hour])",
+            "fct_ed_weekly[Over 4 hours]: fct_ed_weekly[number_over_4_hour] doesn't exist",
+        ),
+        (
+            FACT,
+            "SUM(fct_ed_weekly[number_over_8_hours])",
+            "SUM(fct_ed_weekly[number_over_8_hours]",
+            "fct_ed_weekly[Over 8 hours]: unbalanced ()",
+        ),
+        (
+            FACT,
+            "measure 'Weeks with data' = DISTINCTCOUNT(fct_ed_weekly[week_ending])",
+            "measure 'Weeks with data' = [Rolling 4w attendances]",
+            "measures refer to each other in a cycle: Weeks with data -> Rolling 4w attendances "
+            "-> Weeks with data",
+        ),
+        (
+            "DAXQueries/Parity.dax",
+            "[Board rank by 13w share]",
+            "[Board rank]",
+            "Parity.dax: [Board rank] isn't a measure",
+        ),
+        (
+            "definition/relationships.tmdl",
+            "toColumn: dim_site.site_key",
+            "toColumn: dim_site.site_id",
+            "relationship fct_ed_weekly_site_key: dim_site.site_id doesn't exist",
+        ),
+        (
+            "definition/relationships.tmdl",
+            "toColumn: dim_date.full_date\n\nrelationship fct_ed_weekly_site_key",
+            "toColumn: dim_date.iso_year\n\nrelationship fct_ed_weekly_site_key",
+            "relationship fct_ed_weekly_week_ending: dateTime to int64, the types must match",
+        ),
+        (
+            "definition/relationships.tmdl",
+            "toColumn: dim_health_board.board_key",
+            "toColumn: dim_health_board.board_key\n\tcrossFilteringBehavior: bothDirections",
+            "more than one active filter path from dim_date to mart_rates",
+        ),
+        (
+            "definition/relationships.tmdl",
+            "fromColumn: mart_rates.board_key",
+            "fromColumn: fct_ed_weekly.board_key",
+            "2 active relationships between dim_health_board and fct_ed_weekly",
+        ),
+        (
+            "definition/tables/dim_date.tmdl",
+            "\t\tisKey\n",
+            "",
+            "dim_date is the date table but doesn't have exactly one dateTime key column",
+        ),
+        (
+            "definition/tables/dim_date.tmdl",
+            "\tdataCategory: Time\n",
+            "",
+            "0 tables are marked as the date table, expected 1",
+        ),
+        (
+            "definition/tables/dim_date.tmdl",
+            '"quarter_number", "financial_year", "is_winter"',
+            '"quarter_number", "is_winter"',
+            "dim_date: sourceColumn financial_year isn't returned by the partition's query",
+        ),
+        (
+            "definition/model.tmdl",
+            "ref table mart_pipeline_health\n",
+            "",
+            "model.tmdl's ref table lines don't match the files in tables/",
+        ),
+    ],
+)
+def test_lint_catches_what_power_bi_refuses(
+    broken: Callable[[str, str, str], list[str]], file: str, old: str, new: str, expected: str
+) -> None:
+    assert expected in broken(file, old, new)
+
+
+def test_references_ignore_strings_and_comments() -> None:
+    qualified, bare = mc.references("\"[not a ref]\" & t[c] // [comment]\n& [Measure] & 'My table'[x]")
+    assert qualified == [("t", "c"), ("My table", "x")]
+    assert bare == ["Measure"]
+
+
+# The model check against SQL Server.
+
+
+def test_check_reports_missing_columns_wrong_types_keys_orphans_and_date_gaps() -> None:
+    table = mc.ModelTable("dim_date", "dim_date")
+    table.columns = {
+        "full_date": mc.Column("dateTime", "full_date", "full_date", True),
+        "x": mc.Column("string", "x", "x"),
+    }
+    model = mc.Model([table], [mc.Relationship("r", "f", "c", "dim_date", "full_date")], [], [], [], {})
     problems = mc.check(
-        [table],
-        [("dim_date", "full_date")],
+        model,
         {("dim_date", "full_date"): "int"},
-        {("dim_date", "full_date"): 2},
+        {"r": 2},
+        {"r": 5},
+        {"dim_date": (0, 1, 3)},
     )
     assert problems == [
         "dim_date.full_date: dateTime in the model, int in SQL Server",
         "dim_date.x: marts.dim_date.x doesn't exist",
-        "dim_date.full_date is the one side of a relationship but has 2 duplicates",
+        "dim_date.full_date is the one side of r but has 2 duplicates",
+        "f.c has 5 values with no match in dim_date.full_date",
+        "dim_date can't be the date table: 0 duplicate dates, 1 nulls, 3 missing days",
     ]
 
 

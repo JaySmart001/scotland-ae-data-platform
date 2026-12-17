@@ -6,7 +6,7 @@ table fct_ed_weekly
 
 	/// Attendances summed over whatever is in context. Every share below is
 	/// a ratio of summed counts like this one, never an average of shares.
-	measure Attendances = SUM(fct_ed_weekly[number_of_attendances])
+	measure 'Total attendances' = SUM(fct_ed_weekly[number_of_attendances])
 		formatString: #,0
 		displayFolder: Counts
 
@@ -28,7 +28,7 @@ table fct_ed_weekly
 
 	/// Share of attendances seen within 4 hours. PHS's caveat: not a
 	/// measure of the 4-hour standard. Blank when there are no attendances.
-	measure 'Share within 4 hours' = DIVIDE([Within 4 hours], [Attendances])
+	measure 'Share within 4 hours' = DIVIDE([Within 4 hours], [Total attendances])
 		formatString: 0.0%
 		displayFolder: Shares
 
@@ -53,7 +53,7 @@ table fct_ed_weekly
 					NOT ISBLANK(LastWeek),
 					VAR Window = DATESINPERIOD(dim_date[full_date], LastWeek, -28, DAY)
 					RETURN
-						IF(CALCULATE([Weeks with data], Window) = 4, CALCULATE([Attendances], Window))
+						IF(CALCULATE([Weeks with data], Window) = 4, CALCULATE([Total attendances], Window))
 				)
 		formatString: #,0
 		displayFolder: Rolling
@@ -83,7 +83,7 @@ table fct_ed_weekly
 					NOT ISBLANK(LastWeek),
 					VAR Window = DATESINPERIOD(dim_date[full_date], LastWeek, -91, DAY)
 					RETURN
-						IF(CALCULATE([Weeks with data], Window) = 13, CALCULATE([Attendances], Window))
+						IF(CALCULATE([Weeks with data], Window) = 13, CALCULATE([Total attendances], Window))
 				)
 		formatString: #,0
 		displayFolder: Rolling
@@ -109,15 +109,15 @@ table fct_ed_weekly
 	/// date and lands on a different weekday.
 	measure 'Attendances prior year' =
 			IF(
-				NOT ISBLANK([Attendances]),
-				CALCULATE([Attendances], DATEADD(dim_date[full_date], -364, DAY))
+				NOT ISBLANK([Total attendances]),
+				CALCULATE([Total attendances], DATEADD(dim_date[full_date], -364, DAY))
 			)
 		formatString: #,0
 		displayFolder: Year on year
 
 	measure 'Share within 4 hours prior year' =
 			IF(
-				NOT ISBLANK([Attendances]),
+				NOT ISBLANK([Total attendances]),
 				CALCULATE([Share within 4 hours], DATEADD(dim_date[full_date], -364, DAY))
 			)
 		formatString: 0.0%
@@ -126,7 +126,7 @@ table fct_ed_weekly
 	/// Blank, not the current value, when there is no prior year to compare with.
 	measure 'YoY change attendances' =
 			VAR Prior = [Attendances prior year]
-			RETURN IF(NOT ISBLANK(Prior), [Attendances] - Prior)
+			RETURN IF(NOT ISBLANK(Prior), [Total attendances] - Prior)
 		formatString: +#,0;-#,0;0
 		displayFolder: Year on year
 
@@ -140,10 +140,10 @@ table fct_ed_weekly
 	measure 'WoW change attendances' =
 			VAR Prior =
 				IF(
-					NOT ISBLANK([Attendances]),
-					CALCULATE([Attendances], DATEADD(dim_date[full_date], -7, DAY))
+					NOT ISBLANK([Total attendances]),
+					CALCULATE([Total attendances], DATEADD(dim_date[full_date], -7, DAY))
 				)
-			RETURN IF(NOT ISBLANK(Prior), [Attendances] - Prior)
+			RETURN IF(NOT ISBLANK(Prior), [Total attendances] - Prior)
 		formatString: +#,0;-#,0;0
 		displayFolder: Week on week
 
@@ -151,7 +151,7 @@ table fct_ed_weekly
 	measure 'WoW change share within 4 hours' =
 			VAR Prior =
 				IF(
-					NOT ISBLANK([Attendances]),
+					NOT ISBLANK([Total attendances]),
 					CALCULATE([Share within 4 hours], DATEADD(dim_date[full_date], -7, DAY))
 				)
 			RETURN IF(NOT ISBLANK(Prior), [Share within 4 hours] - Prior)

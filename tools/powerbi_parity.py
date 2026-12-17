@@ -222,7 +222,7 @@ def _rounded(name: str, measure: str, scale: str = "") -> str:
 
 
 MEASURES = [
-    '"Attendances", [Attendances]',
+    '"Attendances", [Total attendances]',
     _rounded("Share within 4h (%)", "Share within 4 hours", " * 100"),
     _rounded("Rolling 4w share (%)", "Rolling 4w share within 4 hours", " * 100"),
     _rounded("Rolling 13w share (%)", "Rolling 13w share within 4 hours", " * 100"),

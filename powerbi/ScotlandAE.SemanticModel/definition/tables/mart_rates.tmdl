@@ -14,9 +14,9 @@ table mart_rates
 		formatString: #,0.0
 		displayFolder: Rates
 
-	/// Population for a single week: the boards in context, summed. Blank
+	/// Population of the boards in context, summed, for a single week. Blank
 	/// over several weeks, where adding populations together would mean nothing.
-	measure Population = IF(DISTINCTCOUNT(mart_rates[week_ending]) = 1, SUM(mart_rates[population]))
+	measure 'Weekly population' = IF(DISTINCTCOUNT(mart_rates[week_ending]) = 1, SUM(mart_rates[population]))
 		formatString: #,0
 		displayFolder: Rates
 
