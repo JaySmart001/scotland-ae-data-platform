@@ -194,7 +194,7 @@ Every ADR covers context, the decision, alternatives considered and consequences
 | [0012](docs/adr/0012-change-check-watermark-in-audit.md) | The change-check watermark lives in `audit.pipeline_runs`, not in `raw`'s own rows |
 | [0013](docs/adr/0013-sqlserver-second-dbt-target.md) | SQL Server as a second dbt target, fed by a copy from Postgres, with results compared table by table |
 
-`learning_log.md` is a shorter, separate record of the bugs behind these decisions, and a few that didn't need a full ADR.
+`learning_log.md` is a shorter, separate record of the bugs behind these decisions, and a few that didn't need a full ADR. [docs/incidents/](docs/incidents/README.md) has blameless write-ups of what went wrong while building and running it, with timelines from git history and CI runs, including the two that are still open.
 
 ## Dashboard and orchestration
 

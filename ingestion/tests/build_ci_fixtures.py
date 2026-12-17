@@ -78,6 +78,9 @@ def build_lookups() -> dict[str, list[dict[str, Any]]]:
     ]
     board_totals = [r for r in population if r["Sex"] == "All"]
     numeric = [k for k in board_totals[0] if k == "AllAges" or k.startswith("Age")]
+    # Derived, not real: the real Scotland total is all 14 boards, but
+    # assert_boards_sum_to_scotland_population needs the Scotland row to
+    # equal the sum of the boards present, so here it's these two boards' sum.
     scotland = {
         "Year": POPULATION_YEAR,
         "HB": SCOTLAND,
