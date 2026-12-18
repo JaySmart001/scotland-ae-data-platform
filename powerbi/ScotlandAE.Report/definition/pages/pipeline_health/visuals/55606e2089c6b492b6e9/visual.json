@@ -2,8 +2,8 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "55606e2089c6b492b6e9",
   "position": {
-    "x": 10.459652706843718,
-    "y": 19.611848825331972,
+    "x": 320.32686414708883,
+    "y": 270.64351378958116,
     "z": 0,
     "height": 159.5097037793667,
     "width": 600.12257405515834,
@@ -88,6 +88,40 @@
           ]
         }
       }
+    },
+    "objects": {
+      "values": [
+        {
+          "properties": {
+            "backColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "mart_pipeline_health"
+                        }
+                      },
+                      "Property": "Stuck running colour"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 1
+                }
+              }
+            ],
+            "metadata": "mart_pipeline_health.is_stuck_running"
+          }
+        }
+      ]
     }
   }
 }

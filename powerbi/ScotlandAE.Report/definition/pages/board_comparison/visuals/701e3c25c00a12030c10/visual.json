@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "701e3c25c00a12030c10",
   "position": {
-    "x": 0,
-    "y": 0,
+    "x": 806.70071501532175,
+    "y": 146.43513789581203,
     "z": 2000,
-    "height": 124.20837589376914,
-    "width": 645.88355464759957,
+    "height": 184.35137895812053,
+    "width": 473.2992849846782,
     "tabOrder": 2000
   },
   "visual": {
@@ -21,7 +21,7 @@
                   {
                     "value": "PHS caveat: these weekly statistics should not be used to monitor performance against the 4-hour A&E access standard, because they cover most but not all A&E activity. Figures show the share of patients seen within 4 hours. The planned/unplanned breakdown exists from November 2020 onward. Contains public sector information licensed under the Open Government Licence v3.0, sourced from Public Health Scotland.",
                     "textStyle": {
-                      "fontSize": "11pt"
+                      "fontSize": "12pt"
                     }
                   }
                 ]

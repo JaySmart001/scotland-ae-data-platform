@@ -28,8 +28,7 @@ table mart_pipeline_health
 
 	/// Red when the source's latest run is stuck at 'running', otherwise blank,
 	/// for conditional formatting with "Format style: Field value".
-	measure 'Stuck running colour' =
-			IF(SELECTEDVALUE(mart_pipeline_health[is_stuck_running]) = TRUE(), "#C62828")
+	measure 'Stuck running colour' = IF(SELECTEDVALUE(mart_pipeline_health[is_stuck_running]) = TRUE(), "#C62828")
 		displayFolder: Formatting
 
 	column source
