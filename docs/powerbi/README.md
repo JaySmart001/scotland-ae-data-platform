@@ -53,7 +53,7 @@ Every share is a ratio of summed counts, never an average of shares, so it's rig
 | `Latest week ending` | The latest week in the model, ignoring filters | the "Latest week ending" card |
 | `... , latest week` | The rolling share, rank, rate and caption at the latest week, whatever the page's date filter | the board comparison page |
 | `Sources stuck running` | Count of `is_stuck_running` | the pipeline health table |
-| `Status colour` | `#1B7F3B` (green) for `succeeded`, `#C62828` (red) for `failed`, `#D98200` (amber) for `running`, `skipped` or anything else. Blank unless one status is in context. In the `Formatting` folder | for conditional formatting (see [Colouring the pipeline health table](#colouring-the-pipeline-health-table)) |
+| `Status colour` | `#1B7F3B` (green) for `succeeded` and `skipped` (a healthy run that found the file unchanged, [ADR 0012](../adr/0012-change-check-watermark-in-audit.md)), `#C62828` (red) for `failed`, `#D98200` (amber) for `running` or anything else. Blank unless one status is in context. In the `Formatting` folder | for conditional formatting (see [Colouring the pipeline health table](#colouring-the-pipeline-health-table)) |
 | `Stuck running colour` | `#C62828` when `is_stuck_running` is true, blank otherwise. In the `Formatting` folder | the same |
 
 For Scotland, no board is in context, so the rolling windows and year-on-year comparisons sum every board, and the rate divides by the boards' summed population for that week. Across several weeks, `Attendances per 100,000` is the average weekly rate, since each week's population is counted once per week.
@@ -247,7 +247,7 @@ In Desktop 2.161.851.0, conditional formatting rules on the text `status` column
 
 For coloured text instead of a coloured cell, choose **Font color** in step 1. With a background colour, a cell the measure leaves blank (a healthy `is_stuck_running`, or the total row) keeps the default background.
 
-On the data this was built on, all four sources had succeeded, so only the green colour shows. The red and amber colours appear when a run fails, is still running or was skipped.
+On the data this was built on, all four sources had succeeded, so only the green colour shows. The red and amber colours appear when a run fails or is still running.
 
 Then: run the parity query, take a screenshot of each page for the README, and commit what Power BI Desktop saved.
 

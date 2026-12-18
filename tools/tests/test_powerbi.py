@@ -272,12 +272,12 @@ FACT = "definition/tables/fct_ed_weekly.tmdl"
             'TRUE(), "red")',
             "mart_pipeline_health[Stuck running colour]: a formatting measure returns no colour",
         ),
-        # A misspelt status would paint every succeeded row amber.
+        # A misspelt status would paint every skipped row amber.
         (
             HEALTH,
-            'Status = "succeeded"',
-            'Status = "succeded"',
-            "mart_pipeline_health[Status colour]: 'succeded' isn't a value the columns it tests can hold",
+            '{"succeeded", "skipped"}',
+            '{"succeeded", "skiped"}',
+            "mart_pipeline_health[Status colour]: 'skiped' isn't a value the columns it tests can hold",
         ),
         (
             "definition/model.tmdl",

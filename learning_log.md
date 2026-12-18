@@ -264,7 +264,7 @@ Key questions
 
 ## 2026-12-18: colouring the pipeline health table (feature/powerbi-report-pages)
 
-Building the pipeline health page, conditional formatting rules on the text `status` column only offered numeric conditions, so I couldn't write "is failed". Power BI's other route is a measure that returns a colour, applied with "Format style: Field value". I added two to `mart_pipeline_health`, in a `Formatting` folder: `Status colour` (green for succeeded, red for failed, amber for anything else) and `Stuck running colour` (red when a run is stuck).
+Building the pipeline health page, conditional formatting rules on the text `status` column only offered numeric conditions, so I couldn't write "is failed". Power BI's other route is a measure that returns a colour, applied with "Format style: Field value". I added two to `mart_pipeline_health`, in a `Formatting` folder: `Status colour` (green for succeeded or skipped, red for failed, amber for anything else) and `Stuck running colour` (red when a run is stuck).
 
 The risk with colour measures is that they fail quietly. Power BI ignores a colour it can't read, and a status spelt `"succeded"` would fall through to amber for every healthy source, with nothing to say why. So `make powerbi-check` now reads every measure in the `Formatting` folder and fails on a colour that isn't `#RRGGBB` or a string that isn't a value the column can hold. For `status`, that list lives in the check, and a test compares it with the statuses `audit.py` writes, so adding a status to the pipeline fails CI until the model knows about it. Each of the three rules failed when I broke the measure on purpose.
 
@@ -273,6 +273,6 @@ What I can't show on today's data is the red and amber: all four sources last su
 Key questions
 
 - Why measures rather than rules? The rules dialog only offered numeric conditions on a text column, and a measure keeps the colours in the model, where they can be reviewed and checked.
-- Why is `skipped` amber? `Status colour` colours only `succeeded` green, and a skip (PHS hadn't changed the file) falls into "anything else". A skip is healthy in the pipeline's own terms, so this may be worth changing to green.
+- Why is `skipped` green? A skip means PHS hadn't changed the file since the last run. ADR 0012 counts it as a healthy run, alongside `succeeded`, so the page does too. My first version left it amber.
 - Why blank on a total row? `SELECTEDVALUE` returns blank when there's more than one status, and there's no single colour that's honest for a mix.
 
