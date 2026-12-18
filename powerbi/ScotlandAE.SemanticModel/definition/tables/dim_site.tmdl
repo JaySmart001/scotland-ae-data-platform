@@ -1,39 +1,47 @@
 /// One row per A&E site, current values only (marts.dim_site).
 table dim_site
+	lineageTag: da64705e-e9c7-4e7b-9748-2c753bf83099
 
 	column site_key
 		dataType: string
 		isHidden
+		lineageTag: d59b77c5-3a9b-4527-a73a-d897a84a4a5b
 		summarizeBy: none
 		sourceColumn: site_key
 
 	column site_code
 		dataType: string
+		lineageTag: 57bc67d6-fc2c-40e6-b613-feef753b2890
 		summarizeBy: none
 		sourceColumn: site_code
 
 	column site_name
 		dataType: string
+		lineageTag: e9752ff5-b691-4853-b5e6-9cd92873da07
 		summarizeBy: none
 		sourceColumn: site_name
 
 	column health_board_code
 		dataType: string
+		lineageTag: 75bcfab7-d86f-4d68-93b0-f51ab95c187c
 		summarizeBy: none
 		sourceColumn: health_board_code
 
 	column postcode
 		dataType: string
+		lineageTag: 8560d4ce-f039-4595-a876-273f8bafe6a8
 		summarizeBy: none
 		sourceColumn: postcode
 
 	column department_type
 		dataType: string
+		lineageTag: f149c0f1-aa31-47a7-8ea1-20d8a95a271d
 		summarizeBy: none
 		sourceColumn: department_type
 
 	column status
 		dataType: string
+		lineageTag: 1905f3f7-dbf2-497f-9994-14fe9d9270bf
 		summarizeBy: none
 		sourceColumn: status
 
@@ -51,3 +59,4 @@ table dim_site
 					Kept
 
 	annotation PBI_ResultType = Table
+

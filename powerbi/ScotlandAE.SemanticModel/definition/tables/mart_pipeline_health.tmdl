@@ -2,77 +2,90 @@
 /// view reporter has of the audit schema. Times are converted to UTC on
 /// import, so the column names say so.
 table mart_pipeline_health
+	lineageTag: 96e0104d-3b73-4267-b9b6-2ff5b90b011e
 
-	measure 'Sources stuck running' =
-			CALCULATE(COUNTROWS(mart_pipeline_health), mart_pipeline_health[is_stuck_running] = TRUE()) + 0
+	measure 'Sources stuck running' = CALCULATE(COUNTROWS(mart_pipeline_health), mart_pipeline_health[is_stuck_running] = TRUE()) + 0
 		formatString: 0
 		displayFolder: Pipeline
+		lineageTag: 0ad8d591-335a-4b3d-ad37-9f2aadefb60b
 
 	column source
 		dataType: string
+		lineageTag: b80dd566-b2ad-4a0f-9b7e-36bc59dad89e
 		summarizeBy: none
 		sourceColumn: source
 
 	column batch_id
 		dataType: string
+		lineageTag: 77c340aa-cdf2-40c9-af1e-72eaae2d63f5
 		summarizeBy: none
 		sourceColumn: batch_id
 
 	column status
 		dataType: string
+		lineageTag: c392cf2c-5b00-4752-a5c0-be729a8df470
 		summarizeBy: none
 		sourceColumn: status
 
 	column started_at_utc
 		dataType: dateTime
 		formatString: yyyy-mm-dd hh:nn
+		lineageTag: c31de222-7192-4a43-97eb-a29f964acc6e
 		summarizeBy: none
 		sourceColumn: started_at_utc
 
 	column finished_at_utc
 		dataType: dateTime
 		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 9e0923d6-fff1-4d83-9956-5500c65b1420
 		summarizeBy: none
 		sourceColumn: finished_at_utc
 
 	column duration_seconds
 		dataType: double
 		formatString: #,0.0
+		lineageTag: a7e9a31c-5e8f-48a7-b2de-aade69750378
 		summarizeBy: none
 		sourceColumn: duration_seconds
 
 	column rows_extracted
 		dataType: int64
 		formatString: #,0
+		lineageTag: 913a92da-b8be-4a01-bca8-6705aa628d5c
 		summarizeBy: none
 		sourceColumn: rows_extracted
 
 	column rows_loaded
 		dataType: int64
 		formatString: #,0
+		lineageTag: 95ed6db4-9f8a-4095-a2ac-7be89c98b1f2
 		summarizeBy: none
 		sourceColumn: rows_loaded
 
 	column rows_rejected
 		dataType: int64
 		formatString: #,0
+		lineageTag: cefde84d-f96c-4621-9b19-9052cc34d28c
 		summarizeBy: none
 		sourceColumn: rows_rejected
 
 	column rows_revised
 		dataType: int64
 		formatString: #,0
+		lineageTag: 91640b15-7fd4-4083-9fb2-0d567d65b7b0
 		summarizeBy: none
 		sourceColumn: rows_revised
 
 	column error_message
 		dataType: string
+		lineageTag: af300071-ba7d-4f13-82fb-312c69c14887
 		summarizeBy: none
 		sourceColumn: error_message
 
 	column last_successful_run_at_utc
 		dataType: dateTime
 		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 8ce57228-5a51-4c1a-be7c-b31088441b50
 		summarizeBy: none
 		sourceColumn: last_successful_run_at_utc
 
@@ -80,12 +93,14 @@ table mart_pipeline_health
 	column days_since_last_success
 		dataType: int64
 		formatString: 0
+		lineageTag: 1f635236-402e-4340-bd7d-99f1f2dea80b
 		summarizeBy: none
 		sourceColumn: days_since_last_success
 
 	/// Still 'running' more than two hours after it started.
 	column is_stuck_running
 		dataType: boolean
+		lineageTag: e9220b10-d1a4-4ba2-b547-d36b6ec063a9
 		summarizeBy: none
 		sourceColumn: is_stuck_running
 
@@ -118,3 +133,4 @@ table mart_pipeline_health
 					Kept
 
 	annotation PBI_ResultType = Table
+

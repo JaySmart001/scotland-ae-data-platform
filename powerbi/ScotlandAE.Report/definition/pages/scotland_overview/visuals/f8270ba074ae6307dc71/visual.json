@@ -1,0 +1,59 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "f8270ba074ae6307dc71",
+  "position": {
+    "x": 664.187946884576,
+    "y": 0,
+    "z": 5000,
+    "height": 126.82328907048007,
+    "width": 345.16853932584269,
+    "tabOrder": 5000
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_ed_weekly"
+                    }
+                  },
+                  "Property": "Latest week ending"
+                }
+              },
+              "queryRef": "fct_ed_weekly.Latest week ending",
+              "nativeQueryRef": "Latest week ending"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Latest week ending'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

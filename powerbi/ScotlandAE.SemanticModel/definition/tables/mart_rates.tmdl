@@ -3,6 +3,7 @@
 /// or the board's latest year when that year has no estimate yet) stays in
 /// SQL, so the model never re-implements it.
 table mart_rates
+	lineageTag: c6fc8c8a-8438-4370-9ea7-dbc4b2eda7b4
 
 	/// Weekly attendances per 100,000 people: summed attendances over the
 	/// summed population of the same board-weeks. For one board-week that is
@@ -13,12 +14,14 @@ table mart_rates
 	measure 'Attendances per 100,000' = DIVIDE(SUM(mart_rates[attendances]) * 100000, SUM(mart_rates[population]))
 		formatString: #,0.0
 		displayFolder: Rates
+		lineageTag: 4809b561-83a0-40e3-af96-eea2d34e1316
 
 	/// Population of the boards in context, summed, for a single week. Blank
 	/// over several weeks, where adding populations together would mean nothing.
 	measure 'Weekly population' = IF(DISTINCTCOUNT(mart_rates[week_ending]) = 1, SUM(mart_rates[population]))
 		formatString: #,0
 		displayFolder: Rates
+		lineageTag: 02cd69df-04f6-40a5-88f7-952898d8d839
 
 	measure 'Population years used' =
 			CONCATENATEX(
@@ -28,6 +31,7 @@ table mart_rates
 				mart_rates[population_year], ASC
 			)
 		displayFolder: Rates
+		lineageTag: 13a99f14-0515-497b-bdfc-0d6b2c3d48d1
 
 	/// Caption for any rate visual, as on the Metabase board comparison page.
 	measure 'Population estimate caption' =
@@ -41,21 +45,25 @@ table mart_rates
 						& IF(UsesFallback, " (latest available: PHS's population lookup doesn't yet cover the current year)")
 				)
 		displayFolder: Rates
+		lineageTag: 1d48836e-6446-4926-8a4c-95e6d7b59422
 
 	measure 'Attendances per 100,000, latest week' =
 			VAR Latest = [Latest week ending]
 			RETURN CALCULATE([Attendances per 100,000], dim_date[full_date] = Latest)
 		formatString: #,0.0
 		displayFolder: Board comparison
+		lineageTag: 3f5dd8d7-d7cb-43fe-89dc-23bebe96d88e
 
 	measure 'Population estimate caption, latest week' =
 			VAR Latest = [Latest week ending]
 			RETURN CALCULATE([Population estimate caption], dim_date[full_date] = Latest)
 		displayFolder: Board comparison
+		lineageTag: c21f8423-1fff-40cc-8c07-359510f64a7d
 
 	column board_key
 		dataType: string
 		isHidden
+		lineageTag: 3828cd9f-c0a3-442f-ad2b-f31505a48aa2
 		summarizeBy: none
 		sourceColumn: board_key
 
@@ -63,6 +71,7 @@ table mart_rates
 		dataType: dateTime
 		isHidden
 		formatString: yyyy-mm-dd
+		lineageTag: 2c618348-c219-4146-9288-7f5919c3a001
 		summarizeBy: none
 		sourceColumn: week_ending
 
@@ -72,6 +81,7 @@ table mart_rates
 		dataType: int64
 		isHidden
 		formatString: 0
+		lineageTag: 7a3fbc81-932e-4406-b38a-7aafd8c068fa
 		summarizeBy: none
 		sourceColumn: attendances
 
@@ -79,17 +89,20 @@ table mart_rates
 		dataType: int64
 		isHidden
 		formatString: 0
+		lineageTag: d72e664a-1aeb-47a9-90c0-0f1ed063b9d7
 		summarizeBy: none
 		sourceColumn: population
 
 	column population_year
 		dataType: int64
 		formatString: 0
+		lineageTag: 5fd229a3-0019-43b5-9c92-7fef6bd9d7a7
 		summarizeBy: none
 		sourceColumn: population_year
 
 	column used_fallback_population_year
 		dataType: boolean
+		lineageTag: 33b0a4b5-9a63-4126-9627-74ee1fb51fa3
 		summarizeBy: none
 		sourceColumn: used_fallback_population_year
 
@@ -107,3 +120,4 @@ table mart_rates
 					Kept
 
 	annotation PBI_ResultType = Table
+
