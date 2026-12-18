@@ -1,0 +1,26 @@
+/// 'Unplanned' and 'New planned'. PHS's 'All' is a total of these, so it
+/// is never a row here (ADR 0001).
+table dim_attendance_category
+
+	column attendance_category_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: attendance_category_key
+
+	column category_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: category_name
+
+	partition dim_attendance_category = m
+		mode: import
+		source =
+				let
+					Source = Sql.Database(SqlServer, SqlDatabase),
+					Mart = Source{[Schema = "marts", Item = "dim_attendance_category"]}[Data],
+					Kept = Table.SelectColumns(Mart, {"attendance_category_key", "category_name"})
+				in
+					Kept
+
+	annotation PBI_ResultType = Table

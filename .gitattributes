@@ -1,0 +1,3 @@
+# Power BI Desktop on Windows may save with CRLF. Store LF so a save made
+# from a Windows clone diffs only what changed, whatever core.autocrlf is set to.
+powerbi/** text=auto

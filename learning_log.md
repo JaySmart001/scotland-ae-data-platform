@@ -211,3 +211,54 @@ Key questions
 - Why both a pause and a retry? The pause should prevent most failures. The retry covers a slow day, and its warning shows if the pause is too short.
 - Why not `continue-on-error` on the whole job? That would hide a real deploy failure. Only the first attempt is allowed to fail, and the retry's result decides the job.
 - Why no ADR? It's a CI mitigation for a third-party timing issue, recorded in its incident write-up. No design decision changed.
+
+## 2026-12-17: a Power BI model on the SQL Server marts (feature/powerbi-semantic-model)
+
+I wrote the whole Power BI semantic model as text before ever opening Power BI. That means seven tables, six relationships, every DAX measure and two parameters, as TMDL in `powerbi/`. Power BI Desktop runs only on Windows and I'm on an Apple Silicon Mac, so it'll run in a Windows VM. Writing the model first means the VM is only for refreshing and drawing visuals, and the model can be reviewed in a diff like any other code. It reads the SQL Server marts as `reporter`, the login that can read `marts` and nothing else.
+
+The key decision was the network. SQL Server is on `127.0.0.1`, which a VM can't reach, and the easy fix, binding to `0.0.0.0`, would put it on my Wi-Fi network too. Instead `SQLSERVER_BIND_ADDRESS` can publish it on the Mac's address on the VM's virtual network, and a check in `make sqlserver-up` refuses anything else. The case I nearly missed is that my Wi-Fi address is private as well, so "private address" isn't enough. The check also needs the address to belong to a VM interface (`bridge100`, `vmnet*`, `vnic*`), and it refuses `en0` by name.
+
+What surprised me was how much I could check without Windows. Microsoft's Tabular Object Model library runs on .NET on the Mac and parses TMDL. On the first try it rejected a `///` description I'd put on a model annotation, which Power BI would have refused too. The report files validate against Microsoft's published JSON schemas. What I can't check is the DAX, so the parity tool recomputes what each measure should return for two boards and Scotland in seven awkward weeks, in Python, using the DAX's own definitions. It first compares its date windows with `mart_trends`' row windows on all 8,624 board-weeks, so a gap in the data can't quietly make the two disagree.
+
+Proving `reporter`'s limits also turned up something I'd forgotten: the staging models are views, so my first version of the check said there was nothing in `staging`. And a view in `marts` would be its own leak. Every schema is owned by `dbo`, so ownership chaining would let `reporter` read through a view into `raw`. The check now fails on any view in `marts`. Widening the grants on purpose made it report every leak.
+
+Getting ready for the VM, which is VMware Fusion on NAT, I found Fusion's NAT network doesn't show up on the Mac as `vmnet8`. It's `bridge101`, with the Mac at `.1` in the subnet Fusion's networking file lists for `VNET_8`, so the existing interface rule already covered it. A throwaway container published on that address answered there and refused on `127.0.0.1` and on Wi-Fi, which takes the Mac side of the binding off the unproven list. I planned to give Windows the repository through a Fusion shared folder, but a VMware community answer from 2025 said they didn't work in Windows on Arm guests, so the guide shares only `powerbi/` (keeping `.env` on the Mac) and falls back to cloning in Windows. The first time I opened the project in Power BI Desktop, it refused: `The 'Population' measure cannot be created because a column with the same name already exists`. The column is `population`, lowercase, and Power BI compares names without case. Microsoft's library had parsed, validated and round-tripped that model with no errors, which taught me its checks are about the file format, not the engine's rules. So I renamed the measure to `Weekly population` and taught `make powerbi-check` the rules Desktop enforces on opening: unique names, no measure named like any column, relationships that make sense, a proper date table, and DAX references that resolve. Run against the files as they were, it found a second clash I'd have hit next, the `Attendances` measure against `mart_rates[attendances]`, now `Total attendances`. It also caught the parity query still asking for `[Attendances]` before I regenerated it.
+
+Two small fixes came along: `.env.example` had an unquoted `A&E` that broke `. ./.env` in a shell, now quoted and tested, and the spec said CI ran SQL Server as a service container when it uses Compose.
+
+Key questions
+
+- Why not just bind to `0.0.0.0` with strong passwords? Then anyone on the same network can try them. A VM network only reaches this Mac and its VMs.
+- Why join the facts to `dim_date` on the date rather than `date_key`? Power BI's time intelligence functions work on the marked date table's date column, and filtering that column clears other date filters, which is what a rolling window needs.
+- Why do rolling measures count weeks rather than trust the 28 days? `mart_trends` returns null until a window is full, so the measure does the same: blank unless all 4 (or 13) weeks have data.
+- Why keep the population rule in SQL? It's subtle (each week's own year, falling back to the latest published one), and writing it twice is how two numbers end up disagreeing.
+- Why didn't Microsoft's library catch the name clash? It checks that a model can be represented, not everything the engine will accept. `Model.Validate()` returned no errors for the model Desktop refused.
+- What's still unproven? Opening the project in Power BI Desktop, the DAX itself, a connection from inside the VM, and Fusion shared folders on Windows on Arm. All of them need the VM.
+
+## 2026-12-17: board ranks that match the warehouse (feature/powerbi-semantic-model)
+
+The first time the parity query ran in Power BI, 151 of 161 values matched. The 10 that didn't were the board ranks: every board was 1st in every week. The measure ranked over `ALLSELECTED(dim_health_board[board_name])`, and the query groups by `board_code` as well as `board_name`. Clearing the filter on the name left the filter on the code, so each board was ranked against itself. A query grouped by name alone ranked them 1 to 14 correctly, which confirmed it. A report visual showing only names would have looked fine, and one with the code column added would have quietly shown 1s.
+
+The fix was a decision as much as a bug fix. `ALLSELECTED` re-ranks within whatever's filtered, so three boards picked in a slicer would come out 1, 2 and 3. `mart_trends` ranks every board, every week. I went with `ALL(dim_health_board)`, so a rank in Power BI is always the rank the warehouse publishes, and the guide says so. Clearing the whole table also fixes the original bug, whichever board columns a visual shows. The measures are now blank unless exactly one board is in context, so a total or Scotland row shows nothing instead of a misleading 1.
+
+Checking against the warehouse showed one more gap. `mart_trends` ranks the share rounded to one decimal place, and there are 286 tied groups in the data, NHS Borders and NHS Lothian at 56.6% in the latest week among them. Ranking the unrounded share would have broken those ties in a way the warehouse doesn't. So both ranks compare the share in tenths of a percent, computed from integers so an exact half can't round the wrong way in floating point. I added `Board rank by weekly share`, which is `mart_trends.rank_by_share_within_4_hours` itself, so the parity tool can check both ranks against the warehouse on all 8,624 board-weeks, not only against my own Python.
+
+Key questions
+
+- Why `ALL` and not `ALLSELECTED`? `ALL` matches `mart_trends`, which ranks all 14 boards. A filtered page shows each board's place in Scotland, not its place among the boards on screen.
+- Why does the parity query filter boards inside `SUMMARIZECOLUMNS` now? A filter argument behaves like a slicer, so the query fails if a rank re-ranks within a filter. The old `FILTER` around the result couldn't catch that.
+- Why round before ranking? The marts publish shares to one decimal place and rank those. Ranking unrounded shares splits ties the warehouse keeps.
+- Why `HASONEVALUE` on the key rather than `ISINSCOPE` on the name? It works whichever board column a visual groups by, and on a card filtered to one board.
+
+## 2026-12-18: the first refresh from Windows (feature/powerbi-semantic-model)
+
+With the rank fix in, the model opened in Power BI Desktop on the Windows 11 on Arm VM, refreshed from SQL Server across Fusion's NAT network as `reporter`, and all 189 values in the parity query matched what the warehouse says they should be. On the Mac, SQL Server was listening on `172.16.27.1` only and refused connections on loopback and on Wi-Fi. From Windows, `Test-NetConnection` reached port 1433 on that address, and after switching the binding back to loopback it failed while ping still worked, so only SQL Server had gone. That moves the whole "not verified" list about the VM into a "checked" list.
+
+Fusion's shared folders weren't available in the Arm guest, so I work in a clone in Windows and push from there. That made me think about line endings: Git for Windows can be set to leave CRLF alone, and if Power BI Desktop writes CRLF, every line of every TMDL file would show as changed in the first commit. A `.gitattributes` rule now stores everything under `powerbi/` as LF regardless of the clone's settings. I checked that the rule turns a CRLF file into LF on commit in a scratch repository, and that no file in `powerbi/` needed renormalising. A test checks the rule still applies, and that it doesn't touch the CI fixture of PHS rows, which is stored with CRLF line endings.
+
+Key questions
+
+- Why not `* text=auto` for the whole repository? The CI fixture is stored with CRLF line endings, and renormalising it would rewrite a file unrelated to Power BI. Scoping the rule to `powerbi/` leaves it alone.
+- Does the Windows clone need a `.env`? No. Power BI only needs `reporter`'s password, which it keeps in its own credential store.
+- Why does ping still succeed after switching off? The VM network is Fusion's and stays up. The check that matters is the TCP test on port 1433, which fails.
+

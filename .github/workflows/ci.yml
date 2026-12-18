@@ -190,6 +190,11 @@ jobs:
             echo "$name=$value" >> "$GITHUB_ENV"
           done
       - run: make sqlserver
+      # The Power BI model can't be opened here (Desktop is Windows-only),
+      # so check it against the marts it imports, and recompute the parity
+      # values, which also cross-checks the DAX's date windows against
+      # mart_trends' row windows (ADR 0014).
+      - run: make powerbi-check powerbi-parity
       - name: Show SQL Server logs if it failed
         if: failure()
         run: docker compose --profile sqlserver logs sqlserver sqlserver-init

@@ -1,0 +1,120 @@
+/// Latest ingestion run per source (marts.mart_pipeline_health). The only
+/// view reporter has of the audit schema. Times are converted to UTC on
+/// import, so the column names say so.
+table mart_pipeline_health
+
+	measure 'Sources stuck running' =
+			CALCULATE(COUNTROWS(mart_pipeline_health), mart_pipeline_health[is_stuck_running] = TRUE()) + 0
+		formatString: 0
+		displayFolder: Pipeline
+
+	column source
+		dataType: string
+		summarizeBy: none
+		sourceColumn: source
+
+	column batch_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: batch_id
+
+	column status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: status
+
+	column started_at_utc
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		summarizeBy: none
+		sourceColumn: started_at_utc
+
+	column finished_at_utc
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		summarizeBy: none
+		sourceColumn: finished_at_utc
+
+	column duration_seconds
+		dataType: double
+		formatString: #,0.0
+		summarizeBy: none
+		sourceColumn: duration_seconds
+
+	column rows_extracted
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: rows_extracted
+
+	column rows_loaded
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: rows_loaded
+
+	column rows_rejected
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: rows_rejected
+
+	column rows_revised
+		dataType: int64
+		formatString: #,0
+		summarizeBy: none
+		sourceColumn: rows_revised
+
+	column error_message
+		dataType: string
+		summarizeBy: none
+		sourceColumn: error_message
+
+	column last_successful_run_at_utc
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		summarizeBy: none
+		sourceColumn: last_successful_run_at_utc
+
+	/// As of the last dbt build, not as of the refresh.
+	column days_since_last_success
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: days_since_last_success
+
+	/// Still 'running' more than two hours after it started.
+	column is_stuck_running
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_stuck_running
+
+	partition mart_pipeline_health = m
+		mode: import
+		source =
+				let
+					Source = Sql.Database(SqlServer, SqlDatabase),
+					Mart = Source{[Schema = "marts", Item = "mart_pipeline_health"]}[Data],
+					// datetimeoffset arrives as datetimezone; the model stores plain UTC datetimes.
+					ToUtc = (value) => if value = null then null else DateTimeZone.RemoveZone(DateTimeZone.ToUtc(value)),
+					Converted = Table.TransformColumns(Mart, {
+						{"started_at", ToUtc, type nullable datetime},
+						{"finished_at", ToUtc, type nullable datetime},
+						{"last_successful_run_at", ToUtc, type nullable datetime}
+					}),
+					Renamed = Table.RenameColumns(Converted, {
+						{"started_at", "started_at_utc"},
+						{"finished_at", "finished_at_utc"},
+						{"last_successful_run_at", "last_successful_run_at_utc"}
+					}),
+					Typed = Table.TransformColumnTypes(Renamed, {{"days_since_last_success", Int64.Type}}),
+					Kept = Table.SelectColumns(Typed, {
+						"source", "batch_id", "status", "started_at_utc", "finished_at_utc",
+						"duration_seconds", "rows_extracted", "rows_loaded", "rows_rejected",
+						"rows_revised", "error_message", "last_successful_run_at_utc",
+						"days_since_last_success", "is_stuck_running"
+					})
+				in
+					Kept
+
+	annotation PBI_ResultType = Table

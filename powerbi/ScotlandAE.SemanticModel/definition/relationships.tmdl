@@ -1,0 +1,23 @@
+relationship fct_ed_weekly_week_ending
+	fromColumn: fct_ed_weekly.week_ending
+	toColumn: dim_date.full_date
+
+relationship fct_ed_weekly_site_key
+	fromColumn: fct_ed_weekly.site_key
+	toColumn: dim_site.site_key
+
+relationship fct_ed_weekly_board_key
+	fromColumn: fct_ed_weekly.board_key
+	toColumn: dim_health_board.board_key
+
+relationship fct_ed_weekly_attendance_category_key
+	fromColumn: fct_ed_weekly.attendance_category_key
+	toColumn: dim_attendance_category.attendance_category_key
+
+relationship mart_rates_week_ending
+	fromColumn: mart_rates.week_ending
+	toColumn: dim_date.full_date
+
+relationship mart_rates_board_key
+	fromColumn: mart_rates.board_key
+	toColumn: dim_health_board.board_key

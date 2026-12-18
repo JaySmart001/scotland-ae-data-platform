@@ -1,0 +1,290 @@
+/// One row per site, week ending and attendance category (marts.fct_ed_weekly).
+/// PHS's 'All' category is never loaded, so every total is a sum of this
+/// fact's categories (ADR 0001). All columns are hidden: reports use the
+/// measures, which compute every share from summed counts.
+table fct_ed_weekly
+
+	/// Attendances summed over whatever is in context. Every share below is
+	/// a ratio of summed counts like this one, never an average of shares.
+	measure 'Total attendances' = SUM(fct_ed_weekly[number_of_attendances])
+		formatString: #,0
+		displayFolder: Counts
+
+	measure 'Within 4 hours' = SUM(fct_ed_weekly[number_within_4_hours])
+		formatString: #,0
+		displayFolder: Counts
+
+	measure 'Over 4 hours' = SUM(fct_ed_weekly[number_over_4_hours])
+		formatString: #,0
+		displayFolder: Counts
+
+	measure 'Over 8 hours' = SUM(fct_ed_weekly[number_over_8_hours])
+		formatString: #,0
+		displayFolder: Counts
+
+	measure 'Over 12 hours' = SUM(fct_ed_weekly[number_over_12_hours])
+		formatString: #,0
+		displayFolder: Counts
+
+	/// Share of attendances seen within 4 hours. PHS's caveat: not a
+	/// measure of the 4-hour standard. Blank when there are no attendances.
+	measure 'Share within 4 hours' = DIVIDE([Within 4 hours], [Total attendances])
+		formatString: 0.0%
+		displayFolder: Shares
+
+	/// Distinct week endings with data in the current filter context.
+	measure 'Weeks with data' = DISTINCTCOUNT(fct_ed_weekly[week_ending])
+		formatString: 0
+		isHidden
+		displayFolder: Helpers
+
+	/// The latest week ending in the whole model, ignoring every filter.
+	measure 'Latest week ending' = CALCULATE(MAX(fct_ed_weekly[week_ending]), REMOVEFILTERS())
+		formatString: dd mmm yyyy
+		displayFolder: Labels
+
+	/// Four weeks ending at the latest week in context: the 28 days up to
+	/// and including it. Blank unless all four weeks have data, matching
+	/// mart_trends, which is null until the window is full.
+	measure 'Rolling 4w attendances' =
+			VAR LastWeek = MAX(fct_ed_weekly[week_ending])
+			RETURN
+				IF(
+					NOT ISBLANK(LastWeek),
+					VAR Window = DATESINPERIOD(dim_date[full_date], LastWeek, -28, DAY)
+					RETURN
+						IF(CALCULATE([Weeks with data], Window) = 4, CALCULATE([Total attendances], Window))
+				)
+		formatString: #,0
+		displayFolder: Rolling
+
+	measure 'Rolling 4w within 4 hours' =
+			VAR LastWeek = MAX(fct_ed_weekly[week_ending])
+			RETURN
+				IF(
+					NOT ISBLANK(LastWeek),
+					VAR Window = DATESINPERIOD(dim_date[full_date], LastWeek, -28, DAY)
+					RETURN
+						IF(CALCULATE([Weeks with data], Window) = 4, CALCULATE([Within 4 hours], Window))
+				)
+		formatString: #,0
+		displayFolder: Rolling
+
+	measure 'Rolling 4w share within 4 hours' = DIVIDE([Rolling 4w within 4 hours], [Rolling 4w attendances])
+		formatString: 0.0%
+		displayFolder: Rolling
+
+	/// Thirteen weeks (91 days) ending at the latest week in context. Blank
+	/// unless all thirteen weeks have data.
+	measure 'Rolling 13w attendances' =
+			VAR LastWeek = MAX(fct_ed_weekly[week_ending])
+			RETURN
+				IF(
+					NOT ISBLANK(LastWeek),
+					VAR Window = DATESINPERIOD(dim_date[full_date], LastWeek, -91, DAY)
+					RETURN
+						IF(CALCULATE([Weeks with data], Window) = 13, CALCULATE([Total attendances], Window))
+				)
+		formatString: #,0
+		displayFolder: Rolling
+
+	measure 'Rolling 13w within 4 hours' =
+			VAR LastWeek = MAX(fct_ed_weekly[week_ending])
+			RETURN
+				IF(
+					NOT ISBLANK(LastWeek),
+					VAR Window = DATESINPERIOD(dim_date[full_date], LastWeek, -91, DAY)
+					RETURN
+						IF(CALCULATE([Weeks with data], Window) = 13, CALCULATE([Within 4 hours], Window))
+				)
+		formatString: #,0
+		displayFolder: Rolling
+
+	measure 'Rolling 13w share within 4 hours' = DIVIDE([Rolling 13w within 4 hours], [Rolling 13w attendances])
+		formatString: 0.0%
+		displayFolder: Rolling
+
+	/// The same weeks 364 days earlier, so a Sunday is compared with a
+	/// Sunday (ADR 0009). Not SAMEPERIODLASTYEAR, which shifts by calendar
+	/// date and lands on a different weekday.
+	measure 'Attendances prior year' =
+			IF(
+				NOT ISBLANK([Total attendances]),
+				CALCULATE([Total attendances], DATEADD(dim_date[full_date], -364, DAY))
+			)
+		formatString: #,0
+		displayFolder: Year on year
+
+	measure 'Share within 4 hours prior year' =
+			IF(
+				NOT ISBLANK([Total attendances]),
+				CALCULATE([Share within 4 hours], DATEADD(dim_date[full_date], -364, DAY))
+			)
+		formatString: 0.0%
+		displayFolder: Year on year
+
+	/// Blank, not the current value, when there is no prior year to compare with.
+	measure 'YoY change attendances' =
+			VAR Prior = [Attendances prior year]
+			RETURN IF(NOT ISBLANK(Prior), [Total attendances] - Prior)
+		formatString: +#,0;-#,0;0
+		displayFolder: Year on year
+
+	/// Difference in percentage points.
+	measure 'YoY change share within 4 hours' =
+			VAR Prior = [Share within 4 hours prior year]
+			RETURN IF(NOT ISBLANK(Prior), [Share within 4 hours] - Prior)
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Year on year
+
+	measure 'WoW change attendances' =
+			VAR Prior =
+				IF(
+					NOT ISBLANK([Total attendances]),
+					CALCULATE([Total attendances], DATEADD(dim_date[full_date], -7, DAY))
+				)
+			RETURN IF(NOT ISBLANK(Prior), [Total attendances] - Prior)
+		formatString: +#,0;-#,0;0
+		displayFolder: Week on week
+
+	/// Difference in percentage points.
+	measure 'WoW change share within 4 hours' =
+			VAR Prior =
+				IF(
+					NOT ISBLANK([Total attendances]),
+					CALCULATE([Share within 4 hours], DATEADD(dim_date[full_date], -7, DAY))
+				)
+			RETURN IF(NOT ISBLANK(Prior), [Share within 4 hours] - Prior)
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Week on week
+
+	/// Rank among all 14 boards by 13-week rolling share, highest first,
+	/// ties sharing a rank, as mart_trends' rolling_13w_share_within_4_hours
+	/// orders them. ALL, not ALLSELECTED, so a board slicer never re-ranks.
+	/// The share is compared in tenths of a percent, the precision the marts
+	/// publish, so boards tied there tie here. Blank unless exactly one
+	/// board is in context: a total or Scotland has no rank.
+	measure 'Board rank by 13w share' =
+			IF(
+				HASONEVALUE(dim_health_board[board_key])
+					&& NOT ISBLANK([Rolling 13w share within 4 hours]),
+				RANKX(
+					ALL(dim_health_board),
+					ROUND(DIVIDE([Rolling 13w within 4 hours] * 1000, [Rolling 13w attendances]), 0),
+					,
+					DESC,
+					SKIP
+				)
+			)
+		formatString: 0
+		displayFolder: Board comparison
+
+	/// Rank among all 14 boards by the week's own share, highest first, ties
+	/// sharing a rank: mart_trends' rank_by_share_within_4_hours. Same rules
+	/// as the 13-week rank.
+	measure 'Board rank by weekly share' =
+			IF(
+				HASONEVALUE(dim_health_board[board_key])
+					&& NOT ISBLANK([Share within 4 hours]),
+				RANKX(
+					ALL(dim_health_board),
+					ROUND(DIVIDE([Within 4 hours] * 1000, [Total attendances]), 0),
+					,
+					DESC,
+					SKIP
+				)
+			)
+		formatString: 0
+		displayFolder: Board comparison
+
+	/// The 13-week rolling share at the latest week in the model, whatever
+	/// dates the page is filtered to. For the board comparison page.
+	measure 'Rolling 13w share, latest week' =
+			VAR Latest = [Latest week ending]
+			RETURN CALCULATE([Rolling 13w share within 4 hours], dim_date[full_date] = Latest)
+		formatString: 0.0%
+		displayFolder: Board comparison
+
+	measure 'Board rank by 13w share, latest week' =
+			VAR Latest = [Latest week ending]
+			RETURN CALCULATE([Board rank by 13w share], dim_date[full_date] = Latest)
+		formatString: 0
+		displayFolder: Board comparison
+
+	column site_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: site_key
+
+	column board_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: board_key
+
+	column attendance_category_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: attendance_category_key
+
+	column week_ending
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		summarizeBy: none
+		sourceColumn: week_ending
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column number_of_attendances
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: number_of_attendances
+
+	column number_within_4_hours
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: number_within_4_hours
+
+	column number_over_4_hours
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: number_over_4_hours
+
+	column number_over_8_hours
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: number_over_8_hours
+
+	column number_over_12_hours
+		dataType: int64
+		isHidden
+		formatString: 0
+		summarizeBy: none
+		sourceColumn: number_over_12_hours
+
+	partition fct_ed_weekly = m
+		mode: import
+		source =
+				let
+					Source = Sql.Database(SqlServer, SqlDatabase),
+					Mart = Source{[Schema = "marts", Item = "fct_ed_weekly"]}[Data],
+					Kept = Table.SelectColumns(Mart, {
+						"site_key", "board_key", "attendance_category_key", "week_ending",
+						"number_of_attendances", "number_within_4_hours", "number_over_4_hours",
+						"number_over_8_hours", "number_over_12_hours"
+					})
+				in
+					Kept
+
+	annotation PBI_ResultType = Table

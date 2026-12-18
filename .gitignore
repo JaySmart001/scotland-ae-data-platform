@@ -22,3 +22,12 @@ orchestration/history/
 orchestration/schedules/
 orchestration/storage/
 orchestration/compute_logs/
+
+# Power BI: no data in git. A .pbix (and a .pbit template, which can carry
+# parameter values) is a single binary; in a Power BI project the data
+# lives in .pbi/cache.abf and per-user settings in .pbi/localSettings.json.
+*.pbix
+*.pbit
+*.abf
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
