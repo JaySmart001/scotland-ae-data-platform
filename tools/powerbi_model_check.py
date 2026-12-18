@@ -11,8 +11,11 @@ Without a database (lint): names are unique where Power BI requires it,
 relationships join existing columns of the same type with no ambiguous
 filter paths, the date table has a date key, every column and measure a
 DAX expression names exists, measures don't refer to each other in a
-cycle, each partition's query returns exactly the model's columns, and
-model.tmdl lists every table and query.
+cycle, each partition's query returns exactly the model's columns,
+model.tmdl lists every table and query, and every measure in the
+Formatting folder returns only #RRGGBB colours and tests only values the
+column it tests can hold. Power BI ignores an invalid colour without an
+error, and a misspelt status would quietly fall through to the default.
 
 Against SQL Server, as reporter (the login Power BI uses): every
 imported column exists with a compatible type, every column on the one
@@ -44,6 +47,17 @@ COMPATIBLE = {
 
 NAME = r"'(?:[^']|'')+'|[^\s=']+"
 
+# Measures in this display folder feed "Format style: Field value" in
+# conditional formatting, so they must return colours.
+FORMATTING_FOLDER = "Formatting"
+COLOUR = re.compile(r"#[0-9A-Fa-f]{6}")
+# The values a text column can hold, where a formatting measure tests them.
+# The pipeline's statuses are the ones ingestion/ae_pipeline/audit.py writes,
+# and tools/tests/test_powerbi.py fails if the two drift apart.
+KNOWN_VALUES = {
+    ("mart_pipeline_health", "status"): {"running", "succeeded", "skipped", "failed"},
+}
+
 
 def unquote(name: str) -> str:
     return name[1:-1].replace("''", "'") if name.startswith("'") else name
@@ -63,6 +77,7 @@ class ModelTable:
     mart: str
     columns: dict[str, Column] = field(default_factory=dict)
     measures: dict[str, str] = field(default_factory=dict)  # name -> DAX
+    measure_folders: dict[str, str] = field(default_factory=dict)  # name -> displayFolder
     query_columns: list[str] = field(default_factory=list)  # what the partition returns
     is_date_table: bool = False
 
@@ -143,6 +158,9 @@ def parse_table(text: str) -> ModelTable:
             # A multi-line expression is indented three tabs; properties are two.
             lines = [line.strip() for line in block[1:] if line.startswith("\t\t\t")]
             table.measures[unquote(match.group(1))] = inline or "\n".join(lines)
+            folder = re.search(r"\n\t\tdisplayFolder: (.+)", body)
+            if folder:
+                table.measure_folders[unquote(match.group(1))] = folder.group(1).strip()
     return table
 
 
@@ -188,6 +206,36 @@ def strip_dax(dax: str) -> str:
     dax = re.sub(r'"(?:[^"]|"")*"', '""', dax)
     dax = re.sub(r"/\*.*?\*/", " ", dax, flags=re.DOTALL)
     return re.sub(r"(//|--).*", "", dax)
+
+
+def string_literals(dax: str) -> list[str]:
+    """The DAX's string literals. Comments are matched too, so a quote inside one is skipped."""
+    tokens = re.findall(r'"(?:[^"]|"")*"|//[^\n]*|--[^\n]*|/\*.*?\*/', dax, flags=re.DOTALL)
+    return [t[1:-1].replace('""', '"') for t in tokens if t.startswith('"')]
+
+
+def _check_formatting(model: Model) -> list[str]:
+    problems = []
+    for table in model.tables:
+        for name, dax in table.measures.items():
+            if table.measure_folders.get(name) != FORMATTING_FOLDER:
+                continue
+            where = f"{table.name}[{name}]"
+            literals = string_literals(dax)
+            colours = [lit for lit in literals if lit.startswith("#")]
+            if not colours:
+                problems.append(f"{where}: a formatting measure returns no colour")
+            for colour in colours:
+                if not COLOUR.fullmatch(colour):
+                    problems.append(f"{where}: {colour!r} isn't a #RRGGBB colour")
+            qualified, _ = references(dax)
+            allowed: set[str] = set()
+            for t, c in qualified:
+                allowed |= KNOWN_VALUES.get((t.lower(), c.lower()), set())
+            for value in literals:
+                if not value.startswith("#") and value.lower() not in allowed:
+                    problems.append(f"{where}: {value!r} isn't a value the columns it tests can hold")
+    return problems
 
 
 def references(dax: str) -> tuple[list[tuple[str, str]], list[str]]:
@@ -360,6 +408,7 @@ def lint(model: Model) -> list[str]:
     for file_name, query in model.dax_queries.items():
         problems += _check_references(model, file_name, query, measures)
     problems += _cycles(model)
+    problems += _check_formatting(model)
 
     # Each partition returns exactly the model's columns.
     for table in tables:

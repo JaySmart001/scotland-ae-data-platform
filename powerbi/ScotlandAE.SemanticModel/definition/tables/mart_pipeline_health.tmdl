@@ -8,6 +8,28 @@ table mart_pipeline_health
 		formatString: 0
 		displayFolder: Pipeline
 
+	/// Colour for the status column, for conditional formatting with "Format
+	/// style: Field value": green for succeeded, red for failed, amber for
+	/// running, skipped or anything else. Blank unless one status is in
+	/// context, so a total row isn't coloured.
+	measure 'Status colour' =
+			VAR Status = SELECTEDVALUE(mart_pipeline_health[status])
+			RETURN
+				SWITCH(
+					TRUE(),
+					ISBLANK(Status), BLANK(),
+					Status = "succeeded", "#1B7F3B",
+					Status = "failed", "#C62828",
+					"#D98200"
+				)
+		displayFolder: Formatting
+
+	/// Red when the source's latest run is stuck at 'running', otherwise blank,
+	/// for conditional formatting with "Format style: Field value".
+	measure 'Stuck running colour' =
+			IF(SELECTEDVALUE(mart_pipeline_health[is_stuck_running]) = TRUE(), "#C62828")
+		displayFolder: Formatting
+
 	column source
 		dataType: string
 		summarizeBy: none
