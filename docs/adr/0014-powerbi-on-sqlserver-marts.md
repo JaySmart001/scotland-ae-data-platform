@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The model is in the repository; the report pages are built in Power BI Desktop afterwards.
+Accepted. The model was written in the repository first, and the three report pages were then built in Power BI Desktop and committed as PBIR.
 
 ## Context
 
@@ -46,14 +46,14 @@ In Windows, a hosts-file entry maps `scotland-ae-sqlserver` to that address, and
 
 **Checks, since nothing in CI can run DAX.**
 
-- `make powerbi-check` (`tools/powerbi_model_check.py`) reads the TMDL as text. First it checks rules Power BI Desktop enforces on opening a project and the Tabular Object Model library doesn't: unique names (ignoring case, and no measure named like any column), relationships between existing columns of one type with no ambiguous filter paths, one date table with a date key, DAX references that resolve, no measure cycles, and partitions that return exactly the model's columns. Then, as `reporter`, it confirms every imported column exists in the marts with a compatible type, every column on the one side of a relationship is unique, every many-side value has a match, and the date table's dates are unique, non-null and contiguous. It caught a renamed source column and a wrong type when both were introduced on purpose, and a date deleted from `dim_date`.
+- `make powerbi-check` (`tools/powerbi_model_check.py`) reads the TMDL as text. First it checks rules Power BI Desktop enforces on opening a project and the Tabular Object Model library doesn't: unique names (ignoring case, and no measure named like any column), relationships between existing columns of one type with no ambiguous filter paths, one date table with a date key, DAX references that resolve, no measure cycles, and partitions that return exactly the model's columns, and no `VAR` named with a word Desktop rejects, such as `Status`. Measures in the `Formatting` folder, which colour the pipeline health table through field-value conditional formatting, must return `#RRGGBB` colours and test only values their column can hold, such as the statuses `audit.py` writes. Then, as `reporter`, it confirms every imported column exists in the marts with a compatible type, every column on the one side of a relationship is unique, every many-side value has a match, and the date table's dates are unique, non-null and contiguous. It caught a renamed source column and a wrong type when both were introduced on purpose, and a date deleted from `dim_date`.
 
   The first version only checked columns against the marts. Desktop then refused to open the model: a measure named `Population` clashed with the `population` column in `mart_rates`. The library's `Model.Validate()` reported no errors on that model, so these rules can't be left to it. The measures are now `Weekly population` and `Total attendances` (the latter clashed with `mart_rates[attendances]`).
 - `make powerbi-parity` (`tools/powerbi_parity.py`) recomputes, in Python with the DAX's date-window definitions, what the measures should return for two boards and Scotland in seven edge-case weeks, and writes the DAX query that should reproduce them. It first compares its windows and both ranks with `mart_trends` on every board-week and fails on any difference. On the live data they agree on all 8,624 board-weeks. The query groups boards by code and name and filters to the two parity boards as a slicer would, so it fails if a rank clears only one board column or re-ranks within a filter. Its first run in Power BI caught exactly that: every board ranked 1st.
 
 Both run in CI after `make sqlserver`.
 
-**Report: a PBIR placeholder.** A `.pbip` file opens through a report, so `powerbi/ScotlandAE.Report/` holds the minimum PBIR needs: three empty pages named after the Metabase dashboards. Visuals are added in Desktop.
+**Report: a PBIR placeholder.** A `.pbip` file opens through a report, so `powerbi/ScotlandAE.Report/` holds the minimum PBIR needs: three empty pages named after the Metabase dashboards. The visuals were added in Desktop, in a clone in the Windows VM, and committed from there.
 
 **No data in git.** `.gitignore` excludes `*.pbix`, `*.pbit`, `*.abf`, `.pbi/cache.abf` and `.pbi/localSettings.json`, and a test fails if any of them would be tracked.
 
@@ -76,7 +76,7 @@ Both run in CI after `make sqlserver`.
 ## Consequences
 
 - Power BI Desktop has to be installed in a Windows VM, and the binding has to be switched on while it refreshes.
-- The TMDL is checked by Microsoft's Tabular Object Model library (parsed and written back out) and the report JSON against Microsoft's published schemas, but only Power BI Desktop parses the DAX. A typo in a measure shows up when the project is first opened, and the parity query is what proves the measures are right.
-- When Desktop saves, it adds lineage tags, a diagram layout and `.pbi` settings. The first commit after opening it will show those.
+- The TMDL is checked by Microsoft's Tabular Object Model library (parsed and written back out) and the report JSON against Microsoft's published schemas where the version Desktop writes is published (the visuals' isn't yet), but only Power BI Desktop parses the DAX. A typo in a measure shows up when the project is first opened, and the parity query is what proves the measures are right.
+- When Desktop saves, it adds lineage tags, a diagram layout, `.pbi` settings, `.platform` files and a culture file of Q&A synonyms, and rewrites some files in its own layout (one measure folded onto one line, `$schema` lines dropped from `definition.pbir` and `definition.pbism`). The first save, merged with the colour measures written by hand, changed nothing `make powerbi-check` or the parity query depends on.
 - A mart column renamed or retyped in dbt fails CI through `make powerbi-check`, rather than failing the next refresh in the VM.
 - `docs/powerbi/parity_expected.md` is a dated snapshot. It's regenerated against whatever data Power BI last refreshed from.

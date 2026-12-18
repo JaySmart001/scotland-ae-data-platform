@@ -2,9 +2,12 @@
 /// this is a hosts-file alias for the Mac's address on the VM network, so
 /// no IP address is stored in the project (docs/powerbi/README.md).
 expression SqlServer = "scotland-ae-sqlserver" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 38fd0b2f-e963-4239-96f4-aeeffe50a3b0
 
 	annotation PBI_ResultType = Text
 
 expression SqlDatabase = "scotland_ae" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 30fc59a4-98f6-409d-9a5c-aae523b94d17
 
 	annotation PBI_ResultType = Text
+

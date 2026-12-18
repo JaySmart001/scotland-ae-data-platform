@@ -2,12 +2,14 @@
 /// table. Facts relate on the date itself, so date filters and the
 /// DATESINPERIOD and DATEADD measures all work on full_date.
 table dim_date
+	lineageTag: 1dabd096-aace-42a1-908b-855c7f034447
 	dataCategory: Time
 
 	column full_date
 		dataType: dateTime
 		isKey
 		formatString: dd mmm yyyy
+		lineageTag: f34bbdb0-e3d7-4dd4-9365-e4279cb369b8
 		summarizeBy: none
 		sourceColumn: full_date
 
@@ -16,24 +18,28 @@ table dim_date
 	column iso_year
 		dataType: int64
 		formatString: 0
+		lineageTag: 10ce6892-ec2d-4aa1-86f9-68ee4846e41f
 		summarizeBy: none
 		sourceColumn: iso_year
 
 	column iso_week
 		dataType: int64
 		formatString: 0
+		lineageTag: 0c6d9f3b-e1ed-4c22-98aa-87343575e592
 		summarizeBy: none
 		sourceColumn: iso_week
 
 	column month_number
 		dataType: int64
 		formatString: 0
+		lineageTag: 1b1a2345-af69-46b7-900f-29fafaf8683c
 		summarizeBy: none
 		sourceColumn: month_number
 
 	column quarter_number
 		dataType: int64
 		formatString: 0
+		lineageTag: 0274122a-6259-479e-bca8-14a566b0adbe
 		summarizeBy: none
 		sourceColumn: quarter_number
 
@@ -41,12 +47,14 @@ table dim_date
 	column financial_year
 		dataType: int64
 		formatString: 0
+		lineageTag: 2c592271-05a4-4653-9afa-5516eef67e4e
 		summarizeBy: none
 		sourceColumn: financial_year
 
 	/// December, January or February.
 	column is_winter
 		dataType: boolean
+		lineageTag: 458f4eca-10dc-4b71-a400-17690efb79b0
 		summarizeBy: none
 		sourceColumn: is_winter
 
@@ -64,3 +72,4 @@ table dim_date
 					Kept
 
 	annotation PBI_ResultType = Table
+

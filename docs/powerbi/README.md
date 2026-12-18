@@ -9,8 +9,10 @@ What's in the repository:
 | `powerbi/ScotlandAE.pbip` | The Power BI project. Open this in Power BI Desktop. |
 | `powerbi/ScotlandAE.SemanticModel/definition/` | The whole semantic model as TMDL: tables, Power Query sources, relationships, every measure, the two parameters |
 | `powerbi/ScotlandAE.SemanticModel/DAXQueries/Parity.dax` | The parity query (see [Checking the measures](#checking-the-measures)) |
-| `powerbi/ScotlandAE.Report/` | Three empty pages, named after the Metabase dashboards. A project opens through its report, so this has to exist before any visuals do. |
+| `powerbi/ScotlandAE.Report/` | The three report pages, named after the Metabase dashboards and built in Power BI Desktop: a folder per page and a `visual.json` per visual |
 | `docs/powerbi/parity_expected.md` | What the parity query should return, written by `make powerbi-parity` |
+
+Desktop also saves files of its own: a lineage tag on every table, column and measure, `diagramLayout.json` for the model view, `cultures/en-GB.tmdl` (Q&A synonyms generated from the table and column names, no data), `.platform` files for Fabric's git integration, and editor settings under `.pbi/`. They're committed as Desktop writes them.
 
 No data is committed. `.gitignore` excludes `*.pbix`, `*.pbit`, `*.abf` and the project's `.pbi/cache.abf` and `.pbi/localSettings.json`, and `tools/tests/test_powerbi.py` fails if any of those would be tracked.
 
@@ -53,6 +55,8 @@ Every share is a ratio of summed counts, never an average of shares, so it's rig
 | `Latest week ending` | The latest week in the model, ignoring filters | the "Latest week ending" card |
 | `... , latest week` | The rolling share, rank, rate and caption at the latest week, whatever the page's date filter | the board comparison page |
 | `Sources stuck running` | Count of `is_stuck_running` | the pipeline health table |
+| `Status colour` | `#1B7F3B` (green) for `succeeded` and `skipped` (a healthy run that found the file unchanged, [ADR 0012](../adr/0012-change-check-watermark-in-audit.md)), `#C62828` (red) for `failed`, `#D98200` (amber) for `running` or anything else. Blank unless one status is in context. In the `Formatting` folder | for conditional formatting (see [Colouring the pipeline health table](#colouring-the-pipeline-health-table)) |
+| `Stuck running colour` | `#C62828` when `is_stuck_running` is true, blank otherwise. In the `Formatting` folder | the same |
 
 For Scotland, no board is in context, so the rolling windows and year-on-year comparisons sum every board, and the rate divides by the boards' summed population for that week. Across several weeks, `Attendances per 100,000` is the average weekly rate, since each week's population is counted once per week.
 
@@ -201,10 +205,12 @@ DAX runs only inside Power BI, so the measures are checked the way the SQL Serve
 - exactly one table is marked as the date table, with one `dateTime` key column
 - every `table[column]` and `[measure]` in the measures and in `Parity.dax` exists, brackets balance, and no measures refer to each other in a cycle
 - each partition's query returns exactly the model's columns, and `model.tmdl` lists every table and query
+- no `VAR` uses a name Desktop is known to reject, ignoring case. So far that's `Status`, which Desktop reported as "The syntax for 'Status' is incorrect" in both tables it was tried in. It appears to be a reserved word, which hasn't been confirmed from Microsoft's documentation
+- every measure in the `Formatting` folder returns at least one colour, every colour is `#RRGGBB`, and every other string it uses is a value the column it tests can hold. Power BI ignores a colour it can't read without an error, and a misspelt `"succeded"` would paint every healthy source amber. The pipeline's statuses are listed in the check, and a test fails if they stop matching the ones `ingestion/ae_pipeline/audit.py` writes.
 
 Then, as `reporter`, it checks that every imported column exists in the marts with a compatible type, that the one side of every relationship is unique and every many-side value has a match, and that `dim_date`'s dates are unique, never null and have no gaps, which Power BI requires of a marked date table.
 
-The DAX is still only parsed by Power BI itself: a misspelt function or a wrong argument shows up when the project opens.
+None of this parses DAX. A misspelt function, a wrong argument or any other syntax error only shows up when Desktop loads the model, so a new or changed measure counts as proven only once the project has been opened in Desktop with it (see [Not verified yet](#not-verified-yet)).
 
 ## Page checklist
 
@@ -217,21 +223,38 @@ Each page mirrors a Metabase dashboard (`dashboards/*.json`), and every page car
 
 **Scotland overview** (no board filter):
 
-- [ ] Line: `Total attendances` by `dim_date[full_date]`
-- [ ] Line: `Share within 4 hours` by week
-- [ ] Line: `Over 8 hours` and `Over 12 hours` by week
-- [ ] Line: `Share within 4 hours` and `Rolling 13w share within 4 hours` by week
+- [x] Line: `Total attendances` by `dim_date[full_date]`
+- [x] Line: `Share within 4 hours` by week
+- [x] Line: `Over 8 hours` and `Over 12 hours` by week
+- [x] Line: `Share within 4 hours` and `Rolling 13w share within 4 hours` by week
 
 **Board comparison**:
 
-- [ ] Bar: `Rolling 13w share, latest week` by `dim_health_board[board_name]`, sorted descending, with a text box: ranked on 13 weeks because a single week is noisy for a small board
-- [ ] Table: `board_name`, `Attendances per 100,000, latest week`, sorted descending
-- [ ] Card: `Population estimate caption, latest week`
+- [x] Bar: `Rolling 13w share, latest week` by `dim_health_board[board_name]`, sorted descending, with a text box: ranked on 13 weeks because a single week is noisy for a small board
+- [x] Table: `board_name`, `Attendances per 100,000, latest week`, sorted descending
+- [x] Card: `Population estimate caption, latest week`
 
 **Pipeline health**:
 
-- [ ] Table: `source`, `status`, `is_stuck_running`, `last_successful_run_at_utc`, `days_since_last_success`, with conditional formatting on `is_stuck_running` and on any status other than `succeeded`
-- [ ] Card: `Sources stuck running`
+- [x] Table: `source`, `status`, `is_stuck_running`, `last_successful_run_at_utc`, `days_since_last_success`, with `status` coloured by `Status colour` and `is_stuck_running` by `Stuck running colour`
+- [x] Card: `Sources stuck running`
+
+### Colouring the pipeline health table
+
+In Desktop 2.161.851.0, conditional formatting rules on the text `status` column offered only numeric conditions, so the colours come from two measures instead, applied with **Format style: Field value**. For each of the two columns:
+
+1. Select the table visual. In the **Visualizations** pane's **Build** view, under **Columns**, open the drop-down arrow on the field (`status`, or `is_stuck_running`) and choose **Conditional formatting > Background color**.
+2. Set **Format style** to **Field value**.
+3. Under **What field should we base this on?**, open **mart_pipeline_health > Formatting** and choose `Status colour` (for `status`) or `Stuck running colour` (for `is_stuck_running`).
+4. Leave **Apply to** on **Values only**, and choose **OK**.
+
+For coloured text instead of a coloured cell, choose **Font color** in step 1. With a background colour, a cell the measure leaves blank (a healthy `is_stuck_running`, or the total row) keeps the default background.
+
+Field value only offers measures that return text, and a measure Desktop can't parse has no type at all, so it's greyed out with "This field can't be used here because a matching data type is required". That's what happened to the first `Status colour`: its variable was named `Status`, and Desktop reported "The syntax for 'Status' is incorrect" when the measure was opened in the formula bar. Renaming the variable to `_status` fixed it. In DAX query view, `VAR Status = 1 RETURN Status` failed the same way in `mart_pipeline_health` and in `fct_ed_weekly`, which has no `status` column, while `_status` returned 1, and so did a variable named `is_stuck_running`, a column of `mart_pipeline_health`. So the word itself is rejected, not a clash with the column. It appears to be reserved. `make powerbi-check` fails on it.
+
+New variables start with an underscore (`_status`), which keeps them clear of reserved words and of column and measure names. Older measures keep their names (`LastWeek`, `Window` and so on): they've been proven in Desktop, and renaming them would need proving again.
+
+On the data this was built on, all four sources had succeeded, so only the green colour shows. The red and amber colours appear when a run fails or is still running.
 
 Then: run the parity query, take a screenshot of each page for the README, and commit what Power BI Desktop saved.
 
@@ -248,4 +271,5 @@ On 2026-12-18, with VMware Fusion 26.5 and Windows 11 on Arm on NAT:
 
 ## Not verified yet
 
-- Power BI's own DAX parser is still the only check of the DAX syntax. The TMDL is parsed, validated and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), and the report files validate against Microsoft's published JSON schemas, but a measure added later is only proven when Desktop loads it.
+- The DAX syntax of any measure that hasn't been opened in Desktop. `make powerbi-check` checks names, references, relationships and the formatting measures' values, and the TMDL is parsed, validated and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), but neither parses DAX. Both passed a `Status colour` that Desktop couldn't parse. A new or changed measure is proven only when Desktop has loaded it without an error, and, if it's in the parity query, the query matches.
+- The visuals against a schema. Desktop 2.161.851.0 saves `visual.json` files against version 2.16.0 of the visual container schema and `report.json` against 3.5.0, and neither version is in Microsoft's `json-schemas` repository yet. The pages, page list and version file validate against their published schemas.

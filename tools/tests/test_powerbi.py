@@ -159,6 +159,7 @@ def broken(tmp_path: Path) -> Callable[[str, str, str], list[str]]:
 
 
 RATES = "definition/tables/mart_rates.tmdl"
+HEALTH = "definition/tables/mart_pipeline_health.tmdl"
 FACT = "definition/tables/fct_ed_weekly.tmdl"
 
 
@@ -258,6 +259,36 @@ FACT = "definition/tables/fct_ed_weekly.tmdl"
             '"quarter_number", "is_winter"',
             "dim_date: sourceColumn financial_year isn't returned by the partition's query",
         ),
+        # Power BI ignores a colour it can't read, without an error.
+        (
+            HEALTH,
+            '"failed", "#C62828"',
+            '"failed", "#C6282"',
+            "mart_pipeline_health[Status colour]: '#C6282' isn't a #RRGGBB colour",
+        ),
+        (
+            HEALTH,
+            'TRUE(), "#C62828")',
+            'TRUE(), "red")',
+            "mart_pipeline_health[Stuck running colour]: a formatting measure returns no colour",
+        ),
+        # The Status colour Desktop couldn't parse: "The syntax for 'Status' is incorrect".
+        (
+            HEALTH,
+            "VAR _status = SELECTEDVALUE(mart_pipeline_health[status]) RETURN IF(NOT ISBLANK(_status), "
+            "SWITCH(_status,",
+            "VAR Status = SELECTEDVALUE(mart_pipeline_health[status]) RETURN IF(NOT ISBLANK(Status), "
+            "SWITCH(Status,",
+            "mart_pipeline_health[Status colour]: Desktop rejects VAR Status as a syntax error; "
+            "prefix it with an underscore (_status)",
+        ),
+        # A misspelt status would paint every skipped row amber.
+        (
+            HEALTH,
+            '"skipped", "#1B7F3B"',
+            '"skiped", "#1B7F3B"',
+            "mart_pipeline_health[Status colour]: 'skiped' isn't a value the columns it tests can hold",
+        ),
         (
             "definition/model.tmdl",
             "ref table mart_pipeline_health\n",
@@ -270,6 +301,37 @@ def test_lint_catches_what_power_bi_refuses(
     broken: Callable[[str, str, str], list[str]], file: str, old: str, new: str, expected: str
 ) -> None:
     assert expected in broken(file, old, new)
+
+
+def test_formatting_measures_are_in_the_formatting_folder() -> None:
+    health = mc.parse_model().table("mart_pipeline_health")
+    assert health is not None
+    assert {m for m, f in health.measure_folders.items() if f == "Formatting"} == {
+        "Status colour",
+        "Stuck running colour",
+    }
+
+
+def test_a_variable_named_like_a_column_is_allowed(broken: Callable[[str, str, str], list[str]]) -> None:
+    # Desktop returned 1 for VAR is_stuck_running in this table; only the word Status failed.
+    problems = broken(HEALTH, "VAR _status =", "VAR is_stuck_running =")
+    assert not [p for p in problems if "VAR" in p]
+
+
+def test_known_statuses_are_the_ones_the_pipeline_writes() -> None:
+    audit = (REPO / "ingestion" / "ae_pipeline" / "audit.py").read_text()
+    written = set(re.findall(r"SET status = '(\w+)'", audit)) | set(
+        re.findall(r"VALUES \(%s, %s, '(\w+)'", audit)
+    )
+    assert written == mc.KNOWN_VALUES[("mart_pipeline_health", "status")]
+
+
+def test_string_literals_skip_comments() -> None:
+    assert mc.string_literals('IF(x = "a", "#FF0000") // "no"\n/* "no" */ & "say ""hi"""') == [
+        "a",
+        "#FF0000",
+        'say "hi"',
+    ]
 
 
 def test_references_ignore_strings_and_comments() -> None:

@@ -11,6 +11,8 @@ annotation __PBI_TimeIntelligenceEnabled = 0
 
 annotation PBI_QueryOrder = ["SqlServer","SqlDatabase","fct_ed_weekly","dim_date","dim_site","dim_health_board","dim_attendance_category","mart_rates","mart_pipeline_health"]
 
+annotation PBI_ProTooling = ["DevMode"]
+
 ref table fct_ed_weekly
 ref table dim_date
 ref table dim_site
@@ -18,3 +20,6 @@ ref table dim_health_board
 ref table dim_attendance_category
 ref table mart_rates
 ref table mart_pipeline_health
+
+ref cultureInfo en-GB
+

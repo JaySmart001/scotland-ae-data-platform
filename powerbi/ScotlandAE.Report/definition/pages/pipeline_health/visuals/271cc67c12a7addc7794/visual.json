@@ -1,0 +1,37 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "271cc67c12a7addc7794",
+  "position": {
+    "x": 1051.1950970377936,
+    "y": 39.223697650663944,
+    "z": 3,
+    "height": 126.82328907048007,
+    "width": 209.19305413687434,
+    "tabOrder": 3
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_pipeline_health"
+                    }
+                  },
+                  "Property": "Sources stuck running"
+                }
+              },
+              "queryRef": "mart_pipeline_health.Sources stuck running",
+              "nativeQueryRef": "Sources stuck running"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

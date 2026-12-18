@@ -1,24 +1,29 @@
 /// One row per current health board (marts.dim_health_board).
 table dim_health_board
+	lineageTag: 33749689-6f03-44de-a276-efd7bffd1d6f
 
 	column board_key
 		dataType: string
 		isHidden
+		lineageTag: 6b0a2903-b018-4be2-a1f9-910074384e41
 		summarizeBy: none
 		sourceColumn: board_key
 
 	column board_code
 		dataType: string
+		lineageTag: fea67ecb-5a20-4529-8d34-34428c2fe0b4
 		summarizeBy: none
 		sourceColumn: board_code
 
 	column board_name
 		dataType: string
+		lineageTag: 1f01923f-eb44-482c-9d43-93ff99508e72
 		summarizeBy: none
 		sourceColumn: board_name
 
 	column country
 		dataType: string
+		lineageTag: aab44225-e970-4704-812a-99205c513f5b
 		summarizeBy: none
 		sourceColumn: country
 
@@ -33,3 +38,4 @@ table dim_health_board
 					Kept
 
 	annotation PBI_ResultType = Table
+

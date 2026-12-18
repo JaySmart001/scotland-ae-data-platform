@@ -1,0 +1,35 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "09371b103cbae330ee42",
+  "position": {
+    "x": 95.44433094994892,
+    "y": 606.65985699693556,
+    "z": 4001,
+    "height": 113.74872318692543,
+    "width": 482.45148110316649,
+    "tabOrder": 4001
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Boards are ranked on the 13-week rolling share rather than a single week, because a single week is noisy for small boards like Orkney, Shetland and the Western Isles.",
+                    "textStyle": {
+                      "fontSize": "14pt"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
