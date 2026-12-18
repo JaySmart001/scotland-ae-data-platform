@@ -117,6 +117,24 @@ def test_model_definition_is_not_ignored() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("powerbi/ScotlandAE.SemanticModel/definition/model.tmdl", "auto"),
+        ("powerbi/ScotlandAE.Report/definition/pages/pages.json", "auto"),
+        # Outside powerbi/, nothing changes: the CI fixture is stored with CRLF.
+        ("ingestion/tests/fixtures/ci/ae_weekly.csv", "unspecified"),
+    ],
+)
+def test_power_bi_files_are_stored_with_lf_whatever_the_clients_setting(path: str, expected: str) -> None:
+    # A save in Windows with core.autocrlf=false would otherwise commit CRLF
+    # and show every line of every file as changed.
+    out = subprocess.run(
+        ["git", "check-attr", "text", "--", path], cwd=REPO, check=True, capture_output=True, text=True
+    ).stdout
+    assert out.strip() == f"{path}: text: {expected}"
+
+
 # The model check: Power BI's rules, without a database.
 
 

@@ -26,7 +26,7 @@ The trade-off of the opt-in: anything in the VM can reach port 1433, and so can 
 
 With VMware Fusion on NAT, the VM's network is Fusion's `vmnet8`, which macOS shows as a `bridge10x` interface, so the same rule covers it. On the Mac this was built on, a throwaway container published on Fusion's NAT address (`172.16.27.1` on `bridge101`) answered there and refused connections on `127.0.0.1` and on the Wi-Fi address.
 
-**Project files: only `powerbi/` is shared with the VM.** Power BI Desktop saves a project in place, so Windows opens the repository's own `powerbi/` folder through a hypervisor shared folder, rather than a copy. Only that folder is shared, so `.env` and its passwords stay on the Mac. Fusion's shared folders may not work in a Windows on Arm guest, so cloning the repository in Windows and pushing from there is the documented fallback.
+**Project files: a clone in Windows.** Power BI Desktop saves a project in place, so the first plan was a Fusion shared folder over the repository's `powerbi/` folder only, keeping `.env` on the Mac. Shared folders weren't available in the Windows 11 on Arm VM (Fusion 26.5), so Windows has its own clone, without a `.env`, and commits and pushes from there. `.gitattributes` stores everything under `powerbi/` with LF line endings, so a save from Windows diffs only what changed whatever the clone's `core.autocrlf` setting.
 
 In Windows, a hosts-file entry maps `scotland-ae-sqlserver` to that address, and the model's server parameter uses the name, so no IP address is committed.
 
@@ -69,7 +69,7 @@ Both run in CI after `make sqlserver`.
 
 **Sharing the repository with macOS File Sharing (SMB).** Windows could map the folder with no hypervisor support, but macOS File Sharing listens on every interface, including Wi-Fi, which is the exposure the bind-address check exists to prevent.
 
-**Sharing the whole repository with the VM.** Simpler to set up, but it puts `.env`, with every password, inside the VM, when Windows only needs `reporter`'s.
+**A Fusion shared folder.** Saves would land straight in the Mac's repository, with no second clone. Sharing only `powerbi/` would have kept `.env` out of the VM. Not available in a Windows on Arm guest.
 
 **Building the model by clicking in Desktop, then committing what it saves.** It would avoid hand-writing TMDL, but the model couldn't be reviewed before it existed, and its measures would have no written specification to check against.
 

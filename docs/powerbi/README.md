@@ -123,27 +123,56 @@ While this is on, the Mac's own tools reach SQL Server on that address rather th
    ```
 
    The connection stays encrypted, but Power BI no longer verifies the server, the same trade-off as `TrustServerCertificate=yes` in [ADR 0013](../adr/0013-sqlserver-second-dbt-target.md). It's acceptable for a container on the same Mac and wrong for a production server. Don't use Power BI's "connect without encryption" fallback instead.
-5. Open `ScotlandAE.pbip` from the shared `powerbi` folder (see [Getting the project into Windows](#getting-the-project-into-windows)). Then **Refresh**. When asked for credentials for `scotland-ae-sqlserver;scotland_ae`, choose **Database**, user `reporter`, and the `SQLSERVER_REPORTER_PASSWORD` from the Mac's `.env`. Power BI keeps it in its own credential store, never in the project files.
-6. Save. Power BI Desktop adds its own files (lineage tags, diagram layout, `.pbi/` settings). Check `git status` on the Mac before committing: the data cache must not appear.
+5. Open `powerbi\ScotlandAE.pbip` from the Windows clone (see [Getting the project into Windows](#getting-the-project-into-windows)). Then **Refresh**. When asked for credentials for `scotland-ae-sqlserver;scotland_ae`, choose **Database**, user `reporter`, and the `SQLSERVER_REPORTER_PASSWORD` from the Mac's `.env`. Power BI keeps it in its own credential store, never in the project files.
+6. Save. Power BI Desktop adds its own files (lineage tags, diagram layout, `.pbi/` settings). Check `git status` in the clone before committing: the data cache must not appear (see [Committing from Windows](#committing-from-windows)).
 
 ### Getting the project into Windows
 
-Power BI Desktop saves a project in place, so Windows should open the repository's own `powerbi/` folder rather than a copy. Share only that folder, not the whole repository, so `.env` and its passwords stay on the Mac.
+Power BI Desktop saves a project in place, so the obvious route would be a Fusion shared folder over the repository's `powerbi/` folder. Shared folders weren't available in the Windows 11 on Arm VM this was built with (Fusion 26.5), as a VMware community answer from June 2025 had said of Fusion 13.6.3. So Windows works on its own clone of the repository and pushes from there.
 
-With VMware Fusion:
+1. Install Git for Windows (it has an Arm64 build). It includes Git Credential Manager.
+2. In PowerShell:
 
-1. Install VMware Tools in Windows if it isn't already: **Virtual Machine > Install VMware Tools**, then run the installer from the mounted disc and restart.
-2. With the VM selected in the Virtual Machine Library, open **Settings > Sharing** and tick **Enable Shared Folders**.
-3. Click **+**, choose the repository's `powerbi` folder, and set **Permissions** to **Read & Write**.
-4. In Windows, the folder is under `\\vmware-host\Shared Folders\powerbi`, and Fusion also adds a **VMware Shared Folders** shortcut. Open `\\vmware-host\Shared Folders\powerbi\ScotlandAE.pbip` from there. If Power BI won't save to a network path, map it to a drive letter first with `net use Z: "\\vmware-host\Shared Folders"` and open `Z:\powerbi\ScotlandAE.pbip`.
+   ```powershell
+   git clone https://github.com/JaySmart001/scotland-ae-data-platform.git C:\src\scotland-ae-data-platform
+   cd C:\src\scotland-ae-data-platform
+   git switch <branch>
+   ```
 
-Fusion's shared folders may not work in a Windows on Arm VM. A VMware community answer from June 2025, about Fusion 13.6.3, said folder sharing still didn't work for Windows on Arm guests. Fusion 26.5 ships VMware Tools for Windows on Arm, but whether it includes shared folders hasn't been checked. If `\\vmware-host` doesn't appear, use git instead:
+3. Open `C:\src\scotland-ae-data-platform\powerbi\ScotlandAE.pbip` in Power BI Desktop.
 
-1. Install Git for Windows (it has an Arm64 build) and clone the repository in Windows, for example to `C:\src\scotland-ae-data-platform`.
-2. Check out the branch being worked on, open `powerbi\ScotlandAE.pbip` from the clone, and save in Desktop as usual.
-3. Commit and push from Windows (`git status` first: the data cache must not appear), then pull on the Mac.
+The clone has no `.env`, and doesn't need one: Power BI only needs `reporter`'s password, which it keeps in its own credential store.
 
-Turning on macOS File Sharing (SMB) for Windows to map the folder would also work, but macOS File Sharing listens on every network interface, including Wi-Fi, which is what `SQLSERVER_BIND_ADDRESS` is careful to avoid.
+Turning on macOS File Sharing (SMB) for Windows to map the Mac's folder would avoid a second clone, but macOS File Sharing listens on every network interface, including Wi-Fi, which is what `SQLSERVER_BIND_ADDRESS` is careful to avoid.
+
+### Committing from Windows
+
+Set the commit identity once in the clone, to the same name and GitHub noreply address used on the Mac (`git config user.name` and `git config user.email` there show them):
+
+```powershell
+git config user.name "<name>"
+git config user.email "<id+name>@users.noreply.github.com"
+```
+
+After saving in Power BI Desktop, look before staging anything:
+
+```powershell
+git status --short --untracked-files=all
+git diff --stat
+```
+
+Nothing ending in `.abf`, `.pbix` or `.pbit` and no `localSettings.json` should be listed. `.gitignore` excludes them, so if one appears, the ignore rules have been bypassed and it mustn't be committed. Then stage only the project folder, commit and push:
+
+```powershell
+git add powerbi
+git status --short
+git commit -m "<message>"
+git push -u origin <branch>
+```
+
+The first push opens Git Credential Manager's GitHub sign-in in a browser, and later pushes reuse it. Then `git pull` on the Mac and run `make powerbi-check`, which reads whatever Desktop wrote.
+
+`.gitattributes` stores everything under `powerbi/` with LF line endings, so a save from Windows diffs only what changed, whatever `core.autocrlf` is set to. `tools/tests/test_powerbi.py` checks the attribute applies.
 
 ### Switching it off
 
@@ -206,8 +235,16 @@ Each page mirrors a Metabase dashboard (`dashboards/*.json`), and every page car
 
 Then: run the parity query, take a screenshot of each page for the README, and commit what Power BI Desktop saved.
 
+## Checked in the VM
+
+On 2026-12-18, with VMware Fusion 26.5 and Windows 11 on Arm on NAT:
+
+- On the Mac, with `SQLSERVER_BIND_ADDRESS=172.16.27.1`, `docker port` showed `1433/tcp -> 172.16.27.1:1433`, `lsof` showed SQL Server listening on `172.16.27.1:1433` only, and connections to `127.0.0.1:1433` and to the Wi-Fi address were refused.
+- Power BI Desktop 2.161.851.0 opened the project, after the measure name clash described in [Measures](#measures) was fixed, and refreshed every table from SQL Server across the VM network as `reporter`.
+- Both result sets of the parity query matched `parity_expected.md`: all 189 values, including both board ranks and the blank ranks on Scotland's rows. The first run had every board ranked 1st, which is described in [Board ranks](#board-ranks).
+- Fusion shared folders weren't available, so the project is worked on from a clone in Windows.
+
 ## Not verified yet
 
-- Opening the project in Power BI Desktop. The first attempt (Desktop 2.161.851.0, December 2026) failed with `PFE_XL_MEASURE_COLUMN_ALREADY_EXIST`, because a measure was named like a column. That's fixed, and `make powerbi-check` now covers it, but the fixed model hasn't been opened yet. The TMDL is parsed, validated and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), and the report files validate against Microsoft's published JSON schemas. The DAX itself is only parsed when Power BI loads the model.
-- A connection from Windows to SQL Server. On the Mac side, Docker Desktop publishes on a VM network address: a throwaway container published on `172.16.27.1` (Fusion's NAT network, `bridge101`) answered there and refused connections on `127.0.0.1` and on the Wi-Fi address, and `make sqlserver-up`'s check accepted that address. Nothing has connected from inside the VM yet.
-- Fusion shared folders in a Windows on Arm VM (see [Getting the project into Windows](#getting-the-project-into-windows)).
+- Switching the binding off: that `docker port` shows `127.0.0.1:1433` again after `make sqlserver-up` and `Test-NetConnection` from Windows returns `False`.
+- Power BI's own DAX parser is still the only check of the DAX syntax. The TMDL is parsed, validated and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), and the report files validate against Microsoft's published JSON schemas, but a measure added later is only proven when Desktop loads it.

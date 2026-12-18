@@ -439,7 +439,8 @@ Power BI Desktop only runs on Windows, so the report itself is built by hand the
 - [x] DAX measures that mirror the marts' logic, with shares computed from summed counts, never by averaging percentages, plus expected values and a DAX query to check them (`make powerbi-parity`)
 - [x] Instructions for connecting to the SQL Server marts as `reporter` from a Windows VM, with SQL Server published on the VM network only by opt-in (`docs/powerbi/README.md`), and a check that `reporter` can read `marts` and nothing else
 - [x] A checklist for the report pages
-- [ ] The connection proven from the VM, the model refreshed and the parity query matching
+- [x] The connection proven from the VM, the model refreshed and the parity query matching (Power BI Desktop 2.161.851.0 on Windows 11 on Arm, all 189 parity values)
+- [ ] Switching the VM binding off, checked from Windows
 - [ ] The report pages themselves, with screenshots in the README
 
 #### 2.4 Azure deployment and one Azure Data Factory pipeline
