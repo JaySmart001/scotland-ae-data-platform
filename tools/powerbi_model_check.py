@@ -12,10 +12,14 @@ relationships join existing columns of the same type with no ambiguous
 filter paths, the date table has a date key, every column and measure a
 DAX expression names exists, measures don't refer to each other in a
 cycle, each partition's query returns exactly the model's columns,
-model.tmdl lists every table and query, and every measure in the
-Formatting folder returns only text literals, which are #RRGGBB colours,
-and tests only values the column it tests can hold. Power BI ignores an invalid colour without an
-error, and a misspelt status would quietly fall through to the default.
+model.tmdl lists every table and query, no VAR uses a name Desktop
+rejects as a syntax error (Status, for one), and every measure in the Formatting folder returns only #RRGGBB
+colours and tests only values the column it tests can hold. Power BI
+ignores an invalid colour without an error, and a misspelt status would
+quietly fall through to the default.
+
+None of this parses DAX. A measure is proven only once Desktop has
+loaded it.
 
 Against SQL Server, as reporter (the login Power BI uses): every
 imported column exists with a compatible type, every column on the one
@@ -54,6 +58,11 @@ COLOUR = re.compile(r"#[0-9A-Fa-f]{6}")
 # The values a text column can hold, where a formatting measure tests them.
 # The pipeline's statuses are the ones ingestion/ae_pipeline/audit.py writes,
 # and tools/tests/test_powerbi.py fails if the two drift apart.
+# Variable names Desktop rejects with "The syntax for '<name>' is incorrect",
+# in each table tried. Status appears to be a reserved word, not confirmed
+# from Microsoft's documentation. Desktop accepted a VAR named like a column
+# (is_stuck_running), so the clash is with the word, not the column.
+REJECTED_VARIABLE_NAMES = {"status"}
 KNOWN_VALUES = {
     ("mart_pipeline_health", "status"): {"running", "succeeded", "skipped", "failed"},
 }
@@ -214,53 +223,17 @@ def string_literals(dax: str) -> list[str]:
     return [t[1:-1].replace('""', '"') for t in tokens if t.startswith('"')]
 
 
-def split_arguments(args: str) -> list[str]:
-    """Splits a function's arguments on top-level commas, outside strings and brackets."""
-    parts, depth, current, in_string = [], 0, "", False
-    for ch in args:
-        if ch == '"':
-            in_string = not in_string
-        elif not in_string and ch in "({[":
-            depth += 1
-        elif not in_string and ch in ")}]":
-            depth -= 1
-        elif not in_string and ch == "," and depth == 0:
-            parts.append(current.strip())
-            current = ""
-            continue
-        current += ch
-    return [*parts, current.strip()]
-
-
-def results_are_text(dax: str) -> bool:
-    """True if every value the expression can return is a text literal or an implicit blank.
-
-    Power BI works out a measure's type from its expression, and a measure
-    whose results mix text with BLANK() or anything else is a Variant. A
-    TMDL dataType on a measure is dropped when the model is saved. Only IF
-    and SWITCH whose results are text literals, nested or not, pass, after
-    any VAR ... RETURN.
-    """
-    expr = re.sub(r"(//|--)[^\n]*", "", dax).strip()
-    returns = list(re.finditer(r"\bRETURN\b", expr, re.IGNORECASE))
-    if re.match(r"VAR\b", expr, re.IGNORECASE):
-        if not returns:
-            return False
-        expr = expr[returns[-1].end() :].strip()
-    if re.fullmatch(r'"(?:[^"]|"")*"', expr):
-        return True
-    call = re.fullmatch(r"(IF|SWITCH)\s*\((.*)\)", expr, re.IGNORECASE | re.DOTALL)
-    if not call:
-        return False
-    args = split_arguments(call.group(2))
-    if call.group(1).upper() == "IF":
-        results = args[1:]
-        if not 1 <= len(results) <= 2:
-            return False
-    else:
-        cases = args[1:]
-        results = cases[1::2] + (cases[-1:] if len(cases) % 2 else [])
-    return all(results_are_text(r) for r in results)
+def _check_variable_names(model: Model) -> list[str]:
+    problems = []
+    for table in model.tables:
+        for name, dax in table.measures.items():
+            for var in re.findall(r"\bVAR\s+(\w+)", strip_dax(dax), re.IGNORECASE):
+                if var.lower() in REJECTED_VARIABLE_NAMES:
+                    problems.append(
+                        f"{table.name}[{name}]: Desktop rejects VAR {var} as a syntax error; "
+                        f"prefix it with an underscore (_{var.lower()})"
+                    )
+    return problems
 
 
 def _check_formatting(model: Model) -> list[str]:
@@ -270,11 +243,6 @@ def _check_formatting(model: Model) -> list[str]:
             if table.measure_folders.get(name) != FORMATTING_FOLDER:
                 continue
             where = f"{table.name}[{name}]"
-            if not results_are_text(dax):
-                problems.append(
-                    f"{where}: every result must be a text literal (an IF or SWITCH with no BLANK() "
-                    "result), or Power BI types it Variant and field-value formatting can't use it"
-                )
             literals = string_literals(dax)
             colours = [lit for lit in literals if lit.startswith("#")]
             if not colours:
@@ -463,6 +431,7 @@ def lint(model: Model) -> list[str]:
         problems += _check_references(model, file_name, query, measures)
     problems += _cycles(model)
     problems += _check_formatting(model)
+    problems += _check_variable_names(model)
 
     # Each partition returns exactly the model's columns.
     for table in tables:

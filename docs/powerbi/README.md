@@ -205,11 +205,12 @@ DAX runs only inside Power BI, so the measures are checked the way the SQL Serve
 - exactly one table is marked as the date table, with one `dateTime` key column
 - every `table[column]` and `[measure]` in the measures and in `Parity.dax` exists, brackets balance, and no measures refer to each other in a cycle
 - each partition's query returns exactly the model's columns, and `model.tmdl` lists every table and query
-- every measure in the `Formatting` folder returns only text literals (an `IF` or `SWITCH`, nested or not, with no `BLANK()` result), returns at least one colour, every colour is `#RRGGBB`, and every other string it uses is a value the column it tests can hold. Power BI ignores a colour it can't read without an error, and a misspelt `"succeded"` would paint every healthy source amber. The pipeline's statuses are listed in the check, and a test fails if they stop matching the ones `ingestion/ae_pipeline/audit.py` writes.
+- no `VAR` uses a name Desktop is known to reject, ignoring case. So far that's `Status`, which Desktop reported as "The syntax for 'Status' is incorrect" in both tables it was tried in. It appears to be a reserved word, which hasn't been confirmed from Microsoft's documentation
+- every measure in the `Formatting` folder returns at least one colour, every colour is `#RRGGBB`, and every other string it uses is a value the column it tests can hold. Power BI ignores a colour it can't read without an error, and a misspelt `"succeded"` would paint every healthy source amber. The pipeline's statuses are listed in the check, and a test fails if they stop matching the ones `ingestion/ae_pipeline/audit.py` writes.
 
 Then, as `reporter`, it checks that every imported column exists in the marts with a compatible type, that the one side of every relationship is unique and every many-side value has a match, and that `dim_date`'s dates are unique, never null and have no gaps, which Power BI requires of a marked date table.
 
-The DAX is still only parsed by Power BI itself: a misspelt function or a wrong argument shows up when the project opens.
+None of this parses DAX. A misspelt function, a wrong argument or any other syntax error only shows up when Desktop loads the model, so a new or changed measure counts as proven only once the project has been opened in Desktop with it (see [Not verified yet](#not-verified-yet)).
 
 ## Page checklist
 
@@ -249,7 +250,9 @@ In Desktop 2.161.851.0, conditional formatting rules on the text `status` column
 
 For coloured text instead of a coloured cell, choose **Font color** in step 1. With a background colour, a cell the measure leaves blank (a healthy `is_stuck_running`, or the total row) keeps the default background.
 
-Field value only offers measures Power BI types as text. Power BI works out a measure's type from its expression, so both measures return nothing but text literals and leave the blank to `IF`. The first `Status colour` had an explicit `BLANK()` result, and Desktop greyed it out with "This field can't be used here because a matching data type is required". A `dataType` line on a measure doesn't help: Microsoft's Tabular Object Model library reads it and then drops it when the model is written back, as Desktop does on save. So `make powerbi-check` checks the expression instead.
+Field value only offers measures that return text, and a measure Desktop can't parse has no type at all, so it's greyed out with "This field can't be used here because a matching data type is required". That's what happened to the first `Status colour`: its variable was named `Status`, and Desktop reported "The syntax for 'Status' is incorrect" when the measure was opened in the formula bar. Renaming the variable to `_status` fixed it. In DAX query view, `VAR Status = 1 RETURN Status` failed the same way in `mart_pipeline_health` and in `fct_ed_weekly`, which has no `status` column, while `_status` returned 1, and so did a variable named `is_stuck_running`, a column of `mart_pipeline_health`. So the word itself is rejected, not a clash with the column. It appears to be reserved. `make powerbi-check` fails on it.
+
+New variables start with an underscore (`_status`), which keeps them clear of reserved words and of column and measure names. Older measures keep their names (`LastWeek`, `Window` and so on): they've been proven in Desktop, and renaming them would need proving again.
 
 On the data this was built on, all four sources had succeeded, so only the green colour shows. The red and amber colours appear when a run fails or is still running.
 
@@ -268,5 +271,5 @@ On 2026-12-18, with VMware Fusion 26.5 and Windows 11 on Arm on NAT:
 
 ## Not verified yet
 
-- Power BI's own DAX parser is still the only check of the DAX syntax. The TMDL is parsed, validated and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), but a measure added later is only proven when Desktop loads it.
+- The DAX syntax of any measure that hasn't been opened in Desktop. `make powerbi-check` checks names, references, relationships and the formatting measures' values, and the TMDL is parsed, validated and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), but neither parses DAX. Both passed a `Status colour` that Desktop couldn't parse. A new or changed measure is proven only when Desktop has loaded it without an error, and, if it's in the parity query, the query matches.
 - The visuals against a schema. Desktop 2.161.851.0 saves `visual.json` files against version 2.16.0 of the visual container schema and `report.json` against 3.5.0, and neither version is in Microsoft's `json-schemas` repository yet. The pages, page list and version file validate against their published schemas.

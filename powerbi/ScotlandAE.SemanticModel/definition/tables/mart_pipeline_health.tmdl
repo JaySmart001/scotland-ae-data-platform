@@ -13,9 +13,8 @@ table mart_pipeline_health
 	/// style: Field value": green for succeeded or skipped (the file hadn't
 	/// changed, a healthy run per ADR 0012), red for failed, amber for running
 	/// or anything else. Blank unless one status is in context, so a total row
-	/// isn't coloured. Every result is a text literal and the blank is IF's
-	/// implicit one: an explicit BLANK() result makes Power BI type the measure
-	/// Variant, which field-value formatting refuses.
+	/// isn't coloured. The variable is _status because Desktop rejects Status
+	/// as a variable name.
 	measure 'Status colour' = VAR _status = SELECTEDVALUE(mart_pipeline_health[status]) RETURN IF(NOT ISBLANK(_status), SWITCH(_status, "succeeded", "#1B7F3B", "skipped", "#1B7F3B", "failed", "#C62828", "#D98200"))
 		displayFolder: Formatting
 		lineageTag: 97b23c34-f327-4cba-a8af-5e66065e9de7
