@@ -77,6 +77,6 @@ Both run in CI after `make sqlserver`.
 
 - Power BI Desktop has to be installed in a Windows VM, and the binding has to be switched on while it refreshes.
 - The TMDL is checked by Microsoft's Tabular Object Model library (parsed and written back out) and the report JSON against Microsoft's published schemas, but only Power BI Desktop parses the DAX. A typo in a measure shows up when the project is first opened, and the parity query is what proves the measures are right.
-- When Desktop saves, it adds lineage tags, a diagram layout and `.pbi` settings. The first commit after opening it will show those.
+- When Desktop saves, it adds lineage tags, a diagram layout, `.pbi` settings, `.platform` files and a culture file of Q&A synonyms, and rewrites some files in its own layout (one measure folded onto one line, `$schema` lines dropped from `definition.pbir` and `definition.pbism`). The first save, merged with the colour measures written by hand, changed nothing `make powerbi-check` or the parity query depends on.
 - A mart column renamed or retyped in dbt fails CI through `make powerbi-check`, rather than failing the next refresh in the VM.
 - `docs/powerbi/parity_expected.md` is a dated snapshot. It's regenerated against whatever data Power BI last refreshed from.

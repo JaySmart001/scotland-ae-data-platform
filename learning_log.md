@@ -276,3 +276,5 @@ Key questions
 - Why is `skipped` green? A skip means PHS hadn't changed the file since the last run. ADR 0012 counts it as a healthy run, alongside `succeeded`, so the page does too. My first version left it amber.
 - Why blank on a total row? `SELECTEDVALUE` returns blank when there's more than one status, and there's no single colour that's honest for a mix.
 
+The pages themselves were saved in a Windows clone and merged on the Mac, where the colour measures had been added in the meantime. Desktop had rewritten every TMDL file, mostly to add lineage tags, but git merged `mart_pipeline_health.tmdl` without a conflict, and `make powerbi-check`, the parity values and the Tabular Object Model round trip were all unchanged afterwards. I read every new file before merging. The 9,000-line `cultures/en-GB.tmdl` looked like a risk, but it's Q&A synonyms generated from column names ("board nickname" for `board_name`), with no values from the data. One thing I couldn't check: Desktop writes the visuals against a newer schema version than Microsoft has published, so the visuals are the one part of the project nothing outside Desktop validates.
+

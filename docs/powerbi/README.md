@@ -9,8 +9,10 @@ What's in the repository:
 | `powerbi/ScotlandAE.pbip` | The Power BI project. Open this in Power BI Desktop. |
 | `powerbi/ScotlandAE.SemanticModel/definition/` | The whole semantic model as TMDL: tables, Power Query sources, relationships, every measure, the two parameters |
 | `powerbi/ScotlandAE.SemanticModel/DAXQueries/Parity.dax` | The parity query (see [Checking the measures](#checking-the-measures)) |
-| `powerbi/ScotlandAE.Report/` | Three empty pages, named after the Metabase dashboards. A project opens through its report, so this has to exist before any visuals do. |
+| `powerbi/ScotlandAE.Report/` | The three report pages, named after the Metabase dashboards and built in Power BI Desktop: a folder per page and a `visual.json` per visual |
 | `docs/powerbi/parity_expected.md` | What the parity query should return, written by `make powerbi-parity` |
+
+Desktop also saves files of its own: a lineage tag on every table, column and measure, `diagramLayout.json` for the model view, `cultures/en-GB.tmdl` (Q&A synonyms generated from the table and column names, no data), `.platform` files for Fabric's git integration, and editor settings under `.pbi/`. They're committed as Desktop writes them.
 
 No data is committed. `.gitignore` excludes `*.pbix`, `*.pbit`, `*.abf` and the project's `.pbi/cache.abf` and `.pbi/localSettings.json`, and `tools/tests/test_powerbi.py` fails if any of those would be tracked.
 
@@ -264,4 +266,5 @@ On 2026-12-18, with VMware Fusion 26.5 and Windows 11 on Arm on NAT:
 
 ## Not verified yet
 
-- Power BI's own DAX parser is still the only check of the DAX syntax. The TMDL is parsed, validated and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), and the report files validate against Microsoft's published JSON schemas, but a measure added later is only proven when Desktop loads it.
+- Power BI's own DAX parser is still the only check of the DAX syntax. The TMDL is parsed, validated and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), but a measure added later is only proven when Desktop loads it.
+- The visuals against a schema. Desktop 2.161.851.0 saves `visual.json` files against version 2.16.0 of the visual container schema and `report.json` against 3.5.0, and neither version is in Microsoft's `json-schemas` repository yet. The pages, page list and version file validate against their published schemas.
