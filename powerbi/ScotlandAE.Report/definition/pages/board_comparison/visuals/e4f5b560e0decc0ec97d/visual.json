@@ -1,0 +1,84 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "e4f5b560e0decc0ec97d",
+  "position": {
+    "x": 806.70071501532175,
+    "y": 330.78651685393254,
+    "z": 1000,
+    "height": 377.8549540347293,
+    "width": 462.83963227783448,
+    "tabOrder": 1000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_health_board"
+                    }
+                  },
+                  "Property": "board_name"
+                }
+              },
+              "queryRef": "dim_health_board.board_name",
+              "nativeQueryRef": "Health board",
+              "displayName": "Health board"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_rates"
+                    }
+                  },
+                  "Property": "Attendances per 100,000, latest week"
+                }
+              },
+              "queryRef": "mart_rates.Attendances per 100,000, latest week",
+              "nativeQueryRef": "Attendances per 100,000, latest week"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "mart_rates"
+                  }
+                },
+                "Property": "Attendances per 100,000, latest week"
+              }
+            },
+            "direction": "Descending"
+          }
+        ]
+      }
+    },
+    "objects": {
+      "total": [
+        {
+          "properties": {
+            "label": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Scotland'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

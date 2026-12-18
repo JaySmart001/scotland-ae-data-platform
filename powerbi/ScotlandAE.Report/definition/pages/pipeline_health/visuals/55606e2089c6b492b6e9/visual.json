@@ -1,0 +1,93 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "55606e2089c6b492b6e9",
+  "position": {
+    "x": 10.459652706843718,
+    "y": 19.611848825331972,
+    "z": 0,
+    "height": 159.5097037793667,
+    "width": 600.12257405515834,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_pipeline_health"
+                    }
+                  },
+                  "Property": "source"
+                }
+              },
+              "queryRef": "mart_pipeline_health.source",
+              "nativeQueryRef": "source"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_pipeline_health"
+                    }
+                  },
+                  "Property": "status"
+                }
+              },
+              "queryRef": "mart_pipeline_health.status",
+              "nativeQueryRef": "status"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_pipeline_health"
+                    }
+                  },
+                  "Property": "last_successful_run_at_utc"
+                }
+              },
+              "queryRef": "mart_pipeline_health.last_successful_run_at_utc",
+              "nativeQueryRef": "last_successful_run_at_utc"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_pipeline_health"
+                    }
+                  },
+                  "Property": "days_since_last_success"
+                }
+              },
+              "queryRef": "mart_pipeline_health.days_since_last_success",
+              "nativeQueryRef": "days_since_last_success"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "mart_pipeline_health"
+                    }
+                  },
+                  "Property": "is_stuck_running"
+                }
+              },
+              "queryRef": "mart_pipeline_health.is_stuck_running",
+              "nativeQueryRef": "is_stuck_running"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "a56fb41072e1c3041569",
+  "position": {
+    "x": 0,
+    "y": 309.86721144024511,
+    "z": 0,
+    "height": 377.8549540347293,
+    "width": 806.70071501532175,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "clusteredBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_health_board"
+                    }
+                  },
+                  "Property": "board_name"
+                }
+              },
+              "queryRef": "dim_health_board.board_name",
+              "nativeQueryRef": "board_name",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fct_ed_weekly"
+                    }
+                  },
+                  "Property": "Rolling 13w share, latest week"
+                }
+              },
+              "queryRef": "fct_ed_weekly.Rolling 13w share, latest week",
+              "nativeQueryRef": "Rolling 13w share, latest week"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "fct_ed_weekly"
+                  }
+                },
+                "Property": "Rolling 13w share, latest week"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "objects": {
+      "labels": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "categoryAxis": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "showAxisTitle": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Boards ranked by share within 4 hours, 13-week rolling'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

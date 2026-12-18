@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "ScotlandAE"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "42cc7f34-748e-49e7-aa20-382797cbd46b"
+  }
+}

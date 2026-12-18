@@ -3,45 +3,54 @@
 /// fact's categories (ADR 0001). All columns are hidden: reports use the
 /// measures, which compute every share from summed counts.
 table fct_ed_weekly
+	lineageTag: 847305ce-b71b-4c7f-8b21-fd0faeaceb5d
 
 	/// Attendances summed over whatever is in context. Every share below is
 	/// a ratio of summed counts like this one, never an average of shares.
 	measure 'Total attendances' = SUM(fct_ed_weekly[number_of_attendances])
 		formatString: #,0
 		displayFolder: Counts
+		lineageTag: 58ffba8f-cbf6-4813-9785-cff6daedd942
 
 	measure 'Within 4 hours' = SUM(fct_ed_weekly[number_within_4_hours])
 		formatString: #,0
 		displayFolder: Counts
+		lineageTag: e7518498-511c-490c-9b5b-ca076c26dd1f
 
 	measure 'Over 4 hours' = SUM(fct_ed_weekly[number_over_4_hours])
 		formatString: #,0
 		displayFolder: Counts
+		lineageTag: 223f51ef-083e-4f44-9e80-1ed0ca012cf8
 
 	measure 'Over 8 hours' = SUM(fct_ed_weekly[number_over_8_hours])
 		formatString: #,0
 		displayFolder: Counts
+		lineageTag: 11558893-7d01-4d6c-a060-3ffde061ba5c
 
 	measure 'Over 12 hours' = SUM(fct_ed_weekly[number_over_12_hours])
 		formatString: #,0
 		displayFolder: Counts
+		lineageTag: de38877e-2ec5-45fa-b555-9ef58985de42
 
 	/// Share of attendances seen within 4 hours. PHS's caveat: not a
 	/// measure of the 4-hour standard. Blank when there are no attendances.
 	measure 'Share within 4 hours' = DIVIDE([Within 4 hours], [Total attendances])
 		formatString: 0.0%
 		displayFolder: Shares
+		lineageTag: dd5038c7-b906-4c25-a237-ae62e43b48ba
 
 	/// Distinct week endings with data in the current filter context.
 	measure 'Weeks with data' = DISTINCTCOUNT(fct_ed_weekly[week_ending])
 		formatString: 0
 		isHidden
 		displayFolder: Helpers
+		lineageTag: b7521735-ec7a-4cb7-8240-86430c3a3466
 
 	/// The latest week ending in the whole model, ignoring every filter.
 	measure 'Latest week ending' = CALCULATE(MAX(fct_ed_weekly[week_ending]), REMOVEFILTERS())
 		formatString: dd mmm yyyy
 		displayFolder: Labels
+		lineageTag: 1d28013d-068d-47b1-b416-c447fc92f605
 
 	/// Four weeks ending at the latest week in context: the 28 days up to
 	/// and including it. Blank unless all four weeks have data, matching
@@ -57,6 +66,7 @@ table fct_ed_weekly
 				)
 		formatString: #,0
 		displayFolder: Rolling
+		lineageTag: 87e007cb-13cf-42dd-9a61-38deeab2bdeb
 
 	measure 'Rolling 4w within 4 hours' =
 			VAR LastWeek = MAX(fct_ed_weekly[week_ending])
@@ -69,10 +79,12 @@ table fct_ed_weekly
 				)
 		formatString: #,0
 		displayFolder: Rolling
+		lineageTag: c04d15df-a740-4e59-ac49-9a44ac894a8d
 
 	measure 'Rolling 4w share within 4 hours' = DIVIDE([Rolling 4w within 4 hours], [Rolling 4w attendances])
 		formatString: 0.0%
 		displayFolder: Rolling
+		lineageTag: 66fc5950-c1e3-40af-a388-a6f32b3ad24b
 
 	/// Thirteen weeks (91 days) ending at the latest week in context. Blank
 	/// unless all thirteen weeks have data.
@@ -87,6 +99,7 @@ table fct_ed_weekly
 				)
 		formatString: #,0
 		displayFolder: Rolling
+		lineageTag: 57e83022-a29d-4e50-967b-d6fb6bc9d5df
 
 	measure 'Rolling 13w within 4 hours' =
 			VAR LastWeek = MAX(fct_ed_weekly[week_ending])
@@ -99,10 +112,12 @@ table fct_ed_weekly
 				)
 		formatString: #,0
 		displayFolder: Rolling
+		lineageTag: d1d153e7-1cf7-4694-89f4-2297acd31865
 
 	measure 'Rolling 13w share within 4 hours' = DIVIDE([Rolling 13w within 4 hours], [Rolling 13w attendances])
 		formatString: 0.0%
 		displayFolder: Rolling
+		lineageTag: 0f0e9f7d-f9bf-4f84-824e-f659229056c9
 
 	/// The same weeks 364 days earlier, so a Sunday is compared with a
 	/// Sunday (ADR 0009). Not SAMEPERIODLASTYEAR, which shifts by calendar
@@ -114,6 +129,7 @@ table fct_ed_weekly
 			)
 		formatString: #,0
 		displayFolder: Year on year
+		lineageTag: bb410f17-b7d9-4671-b8c4-aeda47187d9c
 
 	measure 'Share within 4 hours prior year' =
 			IF(
@@ -122,6 +138,7 @@ table fct_ed_weekly
 			)
 		formatString: 0.0%
 		displayFolder: Year on year
+		lineageTag: 58b2c3c5-a4ad-4930-93df-a1a62be18f7a
 
 	/// Blank, not the current value, when there is no prior year to compare with.
 	measure 'YoY change attendances' =
@@ -129,6 +146,7 @@ table fct_ed_weekly
 			RETURN IF(NOT ISBLANK(Prior), [Total attendances] - Prior)
 		formatString: +#,0;-#,0;0
 		displayFolder: Year on year
+		lineageTag: 570cc143-345d-44f9-9937-20253f392c41
 
 	/// Difference in percentage points.
 	measure 'YoY change share within 4 hours' =
@@ -136,6 +154,7 @@ table fct_ed_weekly
 			RETURN IF(NOT ISBLANK(Prior), [Share within 4 hours] - Prior)
 		formatString: +0.0%;-0.0%;0.0%
 		displayFolder: Year on year
+		lineageTag: b9ca8ed6-2924-4b51-8a3b-46686f458181
 
 	measure 'WoW change attendances' =
 			VAR Prior =
@@ -146,6 +165,7 @@ table fct_ed_weekly
 			RETURN IF(NOT ISBLANK(Prior), [Total attendances] - Prior)
 		formatString: +#,0;-#,0;0
 		displayFolder: Week on week
+		lineageTag: 8d40b926-7deb-4cb5-b599-5ca8db627d0b
 
 	/// Difference in percentage points.
 	measure 'WoW change share within 4 hours' =
@@ -157,6 +177,7 @@ table fct_ed_weekly
 			RETURN IF(NOT ISBLANK(Prior), [Share within 4 hours] - Prior)
 		formatString: +0.0%;-0.0%;0.0%
 		displayFolder: Week on week
+		lineageTag: f2a8965b-a25d-4d17-a2a3-4ec98a8a10d3
 
 	/// Rank among all 14 boards by 13-week rolling share, highest first,
 	/// ties sharing a rank, as mart_trends' rolling_13w_share_within_4_hours
@@ -178,6 +199,7 @@ table fct_ed_weekly
 			)
 		formatString: 0
 		displayFolder: Board comparison
+		lineageTag: 0b94dbdd-cb0b-416f-903c-b3ba38458b75
 
 	/// Rank among all 14 boards by the week's own share, highest first, ties
 	/// sharing a rank: mart_trends' rank_by_share_within_4_hours. Same rules
@@ -196,6 +218,7 @@ table fct_ed_weekly
 			)
 		formatString: 0
 		displayFolder: Board comparison
+		lineageTag: 41972638-2f83-429e-a637-314ad132d3c7
 
 	/// The 13-week rolling share at the latest week in the model, whatever
 	/// dates the page is filtered to. For the board comparison page.
@@ -204,28 +227,33 @@ table fct_ed_weekly
 			RETURN CALCULATE([Rolling 13w share within 4 hours], dim_date[full_date] = Latest)
 		formatString: 0.0%
 		displayFolder: Board comparison
+		lineageTag: 8c6df7e0-092a-4c04-a36c-510d1cdf73f5
 
 	measure 'Board rank by 13w share, latest week' =
 			VAR Latest = [Latest week ending]
 			RETURN CALCULATE([Board rank by 13w share], dim_date[full_date] = Latest)
 		formatString: 0
 		displayFolder: Board comparison
+		lineageTag: 03d3d11c-4465-438f-ac55-064c439821d6
 
 	column site_key
 		dataType: string
 		isHidden
+		lineageTag: b9e6da0a-4653-4070-a0f4-72748aebb029
 		summarizeBy: none
 		sourceColumn: site_key
 
 	column board_key
 		dataType: string
 		isHidden
+		lineageTag: 55e0a6ba-769c-410f-b6b5-e04d524a9339
 		summarizeBy: none
 		sourceColumn: board_key
 
 	column attendance_category_key
 		dataType: string
 		isHidden
+		lineageTag: a52ebcce-33cc-4a7d-a8f0-9891f0f00a21
 		summarizeBy: none
 		sourceColumn: attendance_category_key
 
@@ -233,6 +261,7 @@ table fct_ed_weekly
 		dataType: dateTime
 		isHidden
 		formatString: yyyy-mm-dd
+		lineageTag: 718dd7a8-95fb-4cf3-a290-46e0602dd409
 		summarizeBy: none
 		sourceColumn: week_ending
 
@@ -242,6 +271,7 @@ table fct_ed_weekly
 		dataType: int64
 		isHidden
 		formatString: 0
+		lineageTag: 800c9f1c-8560-4888-8e63-29802c36caf9
 		summarizeBy: none
 		sourceColumn: number_of_attendances
 
@@ -249,6 +279,7 @@ table fct_ed_weekly
 		dataType: int64
 		isHidden
 		formatString: 0
+		lineageTag: ad267551-697d-495b-8b42-1175c26a939a
 		summarizeBy: none
 		sourceColumn: number_within_4_hours
 
@@ -256,6 +287,7 @@ table fct_ed_weekly
 		dataType: int64
 		isHidden
 		formatString: 0
+		lineageTag: 73d6c09a-00ff-40b5-b42b-2eaac8792ad0
 		summarizeBy: none
 		sourceColumn: number_over_4_hours
 
@@ -263,6 +295,7 @@ table fct_ed_weekly
 		dataType: int64
 		isHidden
 		formatString: 0
+		lineageTag: 8a028354-765d-45bf-88f5-44e9579b0346
 		summarizeBy: none
 		sourceColumn: number_over_8_hours
 
@@ -270,6 +303,7 @@ table fct_ed_weekly
 		dataType: int64
 		isHidden
 		formatString: 0
+		lineageTag: 963e8c95-fc6a-45fa-9290-a068c9b7eb72
 		summarizeBy: none
 		sourceColumn: number_over_12_hours
 
@@ -288,3 +322,4 @@ table fct_ed_weekly
 					Kept
 
 	annotation PBI_ResultType = Table
+
