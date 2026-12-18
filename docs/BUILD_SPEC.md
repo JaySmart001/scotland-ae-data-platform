@@ -441,7 +441,7 @@ Power BI Desktop only runs on Windows, so the report itself is built by hand the
 - [x] A checklist for the report pages
 - [x] The connection proven from the VM, the model refreshed and the parity query matching (Power BI Desktop 2.161.851.0 on Windows 11 on Arm, all 189 parity values)
 - [x] Switching the VM binding off, checked from Windows
-- [ ] The report pages themselves, with screenshots in the README
+- [x] The report pages themselves, with screenshots in the README
 
 #### 2.4 Azure deployment and one Azure Data Factory pipeline
 

@@ -223,21 +223,21 @@ Each page mirrors a Metabase dashboard (`dashboards/*.json`), and every page car
 
 **Scotland overview** (no board filter):
 
-- [ ] Line: `Total attendances` by `dim_date[full_date]`
-- [ ] Line: `Share within 4 hours` by week
-- [ ] Line: `Over 8 hours` and `Over 12 hours` by week
-- [ ] Line: `Share within 4 hours` and `Rolling 13w share within 4 hours` by week
+- [x] Line: `Total attendances` by `dim_date[full_date]`
+- [x] Line: `Share within 4 hours` by week
+- [x] Line: `Over 8 hours` and `Over 12 hours` by week
+- [x] Line: `Share within 4 hours` and `Rolling 13w share within 4 hours` by week
 
 **Board comparison**:
 
-- [ ] Bar: `Rolling 13w share, latest week` by `dim_health_board[board_name]`, sorted descending, with a text box: ranked on 13 weeks because a single week is noisy for a small board
-- [ ] Table: `board_name`, `Attendances per 100,000, latest week`, sorted descending
-- [ ] Card: `Population estimate caption, latest week`
+- [x] Bar: `Rolling 13w share, latest week` by `dim_health_board[board_name]`, sorted descending, with a text box: ranked on 13 weeks because a single week is noisy for a small board
+- [x] Table: `board_name`, `Attendances per 100,000, latest week`, sorted descending
+- [x] Card: `Population estimate caption, latest week`
 
 **Pipeline health**:
 
-- [ ] Table: `source`, `status`, `is_stuck_running`, `last_successful_run_at_utc`, `days_since_last_success`, with `status` coloured by `Status colour` and `is_stuck_running` by `Stuck running colour`
-- [ ] Card: `Sources stuck running`
+- [x] Table: `source`, `status`, `is_stuck_running`, `last_successful_run_at_utc`, `days_since_last_success`, with `status` coloured by `Status colour` and `is_stuck_running` by `Stuck running colour`
+- [x] Card: `Sources stuck running`
 
 ### Colouring the pipeline health table
 

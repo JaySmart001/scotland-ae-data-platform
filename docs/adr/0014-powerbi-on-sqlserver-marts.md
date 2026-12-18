@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The model is in the repository; the report pages are built in Power BI Desktop afterwards.
+Accepted. The model was written in the repository first, and the three report pages were then built in Power BI Desktop and committed as PBIR.
 
 ## Context
 
@@ -53,7 +53,7 @@ In Windows, a hosts-file entry maps `scotland-ae-sqlserver` to that address, and
 
 Both run in CI after `make sqlserver`.
 
-**Report: a PBIR placeholder.** A `.pbip` file opens through a report, so `powerbi/ScotlandAE.Report/` holds the minimum PBIR needs: three empty pages named after the Metabase dashboards. Visuals are added in Desktop.
+**Report: a PBIR placeholder.** A `.pbip` file opens through a report, so `powerbi/ScotlandAE.Report/` holds the minimum PBIR needs: three empty pages named after the Metabase dashboards. The visuals were added in Desktop, in a clone in the Windows VM, and committed from there.
 
 **No data in git.** `.gitignore` excludes `*.pbix`, `*.pbit`, `*.abf`, `.pbi/cache.abf` and `.pbi/localSettings.json`, and a test fails if any of them would be tracked.
 

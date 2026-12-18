@@ -58,4 +58,5 @@ The mitigation only runs on `main`, so it can only be proven there. Each `main` 
 
 | Merge | Run | First attempt | Retry needed | Result |
 |---|---|---|---|---|
-| (none yet) | | | | |
+| #21 (`52f5398`) | [50010870756](https://github.com/JaySmart001/scotland-ae-data-platform/actions/runs/50010870756) | succeeded | no | deployed |
+| #22 (`378337e`) | [50248851490](https://github.com/JaySmart001/scotland-ae-data-platform/actions/runs/50248851490) | succeeded | no | deployed |
