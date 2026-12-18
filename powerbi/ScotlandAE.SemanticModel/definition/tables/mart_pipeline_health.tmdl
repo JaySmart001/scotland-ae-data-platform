@@ -16,25 +16,15 @@ table mart_pipeline_health
 	/// isn't coloured. Every result is a text literal and the blank is IF's
 	/// implicit one: an explicit BLANK() result makes Power BI type the measure
 	/// Variant, which field-value formatting refuses.
-	measure 'Status colour' =
-			VAR Status = SELECTEDVALUE(mart_pipeline_health[status])
-			RETURN
-				IF(
-					NOT ISBLANK(Status),
-					SWITCH(
-						Status,
-						"succeeded", "#1B7F3B",
-						"skipped", "#1B7F3B",
-						"failed", "#C62828",
-						"#D98200"
-					)
-				)
+	measure 'Status colour' = VAR _status = SELECTEDVALUE(mart_pipeline_health[status]) RETURN IF(NOT ISBLANK(_status), SWITCH(_status, "succeeded", "#1B7F3B", "skipped", "#1B7F3B", "failed", "#C62828", "#D98200"))
 		displayFolder: Formatting
+		lineageTag: 97b23c34-f327-4cba-a8af-5e66065e9de7
 
 	/// Red when the source's latest run is stuck at 'running', otherwise blank,
 	/// for conditional formatting with "Format style: Field value".
 	measure 'Stuck running colour' = IF(SELECTEDVALUE(mart_pipeline_health[is_stuck_running]) = TRUE(), "#C62828")
 		displayFolder: Formatting
+		lineageTag: 6aa6ed5d-0834-4037-ae0e-c6b09196043e
 
 	column source
 		dataType: string

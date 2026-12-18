@@ -3325,12 +3325,6 @@ cultureInfo en-GB
 			          }
 			        },
 			        {
-			          "health board": {
-			            "State": "Generated",
-			            "Weight": 0.97
-			          }
-			        },
-			        {
 			          "dim health panel": {
 			            "Type": "Noun",
 			            "State": "Suggested",
@@ -3358,36 +3352,6 @@ cultureInfo en-GB
 			              "Agent": "Thesaurus"
 			            },
 			            "Weight": 0.492
-			          }
-			        },
-			        {
-			          "health panel": {
-			            "Type": "Noun",
-			            "State": "Suggested",
-			            "Source": {
-			              "Agent": "Thesaurus"
-			            },
-			            "Weight": 0.485
-			          }
-			        },
-			        {
-			          "health sheet": {
-			            "Type": "Noun",
-			            "State": "Suggested",
-			            "Source": {
-			              "Agent": "Thesaurus"
-			            },
-			            "Weight": 0.485
-			          }
-			        },
-			        {
-			          "health boarding": {
-			            "Type": "Noun",
-			            "State": "Suggested",
-			            "Source": {
-			              "Agent": "Thesaurus"
-			            },
-			            "Weight": 0.485
 			          }
 			        },
 			        {
@@ -3428,6 +3392,36 @@ cultureInfo en-GB
 			              "Agent": "Thesaurus"
 			            },
 			            "Weight": 0.482
+			          }
+			        },
+			        {
+			          "panel": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.476
+			          }
+			        },
+			        {
+			          "sheet": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.476
+			          }
+			        },
+			        {
+			          "boarding": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.476
 			          }
 			        }
 			      ]
@@ -6179,6 +6173,16 @@ cultureInfo en-GB
 			            },
 			            "Weight": 0.605
 			          }
+			        },
+			        {
+			          "Last successful run (UTC)": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
 			        }
 			      ],
 			      "SemanticType": "Time"
@@ -6302,6 +6306,16 @@ cultureInfo en-GB
 			              "Agent": "Thesaurus"
 			            },
 			            "Weight": 0.599
+			          }
+			        },
+			        {
+			          "Days since last success": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
 			          }
 			        }
 			      ]
@@ -6464,194 +6478,1022 @@ cultureInfo en-GB
 			          }
 			        }
 			      ]
+			    },
+			    "mart_pipeline_health.status_colour": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "mart_pipeline_health",
+			          "ConceptualProperty": "Status colour"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "status colour": {
+			            "State": "Generated"
+			          }
+			        },
+			        {
+			          "colour": {
+			            "State": "Generated",
+			            "Weight": 0.97
+			          }
+			        },
+			        {
+			          "category colour": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.6
+			          }
+			        },
+			        {
+			          "importance colour": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.6
+			          }
+			        },
+			        {
+			          "prestige colour": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.6
+			          }
+			        },
+			        {
+			          "prominence colour": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.6
+			          }
+			        },
+			        {
+			          "condition colour": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.582
+			          }
+			        },
+			        {
+			          "class colour": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.582
+			          }
+			        },
+			        {
+			          "grade colour": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.582
+			          }
+			        },
+			        {
+			          "level colour": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.582
+			          }
+			        },
+			        {
+			          "position colour": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.582
+			          }
+			        },
+			        {
+			          "rank colour": {
+			            "Type": "Noun",
+			            "State": "Suggested",
+			            "Source": {
+			              "Agent": "Thesaurus"
+			            },
+			            "Weight": 0.582
+			          }
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health.stuck_running_colour": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "mart_pipeline_health",
+			          "ConceptualProperty": "Stuck running colour"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "stuck running colour": {
+			            "State": "Generated"
+			          }
+			        },
+			        {
+			          "colour": {
+			            "State": "Generated",
+			            "Weight": 0.97
+			          }
+			        },
+			        {
+			          "running colour": {
+			            "State": "Generated",
+			            "Weight": 0.97
+			          }
+			        }
+			      ]
 			    }
 			  },
 			  "Relationships": {
-			    "dim_site_is_named_site_code": {
+			    "mart_pipeline_health_has_stuck_running_colour": {
 			      "Binding": {
-			        "ConceptualEntity": "dim_site"
+			        "ConceptualEntity": "mart_pipeline_health"
 			      },
 			      "State": "Generated",
 			      "Roles": {
-			        "dim_site": {
+			        "mart_pipeline_health": {
 			          "Target": {
-			            "Entity": "dim_site"
+			            "Entity": "mart_pipeline_health"
 			          }
 			        },
-			        "dim_site.site_code": {
+			        "mart_pipeline_health.stuck_running_colour": {
 			          "Target": {
-			            "Entity": "dim_site.site_code"
+			            "Entity": "mart_pipeline_health.stuck_running_colour"
 			          }
 			        }
 			      },
 			      "Phrasings": [
 			        {
-			          "Name": {
-			            "Subject": {
-			              "Role": "dim_site"
-			            },
-			            "Name": {
-			              "Role": "dim_site.site_code"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "site_codes_are_names_IDs_of_dim_sites"
-			        },
-			        {
 			          "Attribute": {
 			            "Subject": {
-			              "Role": "dim_site"
+			              "Role": "mart_pipeline_health"
 			            },
 			            "Object": {
-			              "Role": "dim_site.site_code"
+			              "Role": "mart_pipeline_health.stuck_running_colour"
 			            }
 			          },
 			          "State": "Generated",
 			          "Weight": 0.99,
-			          "ID": "dim_sites_have_site_codes"
+			          "ID": "mart_pipeline_health_have_stuck_running_colour"
 			        }
 			      ]
 			    },
-			    "dim_site_is_named_site_name": {
+			    "mart_pipeline_health_has_status_colour": {
 			      "Binding": {
-			        "ConceptualEntity": "dim_site"
+			        "ConceptualEntity": "mart_pipeline_health"
 			      },
 			      "State": "Generated",
 			      "Roles": {
-			        "dim_site": {
+			        "mart_pipeline_health": {
 			          "Target": {
-			            "Entity": "dim_site"
+			            "Entity": "mart_pipeline_health"
 			          }
 			        },
-			        "dim_site.site_name": {
+			        "mart_pipeline_health.status_colour": {
 			          "Target": {
-			            "Entity": "dim_site.site_name"
+			            "Entity": "mart_pipeline_health.status_colour"
 			          }
 			        }
 			      },
 			      "Phrasings": [
 			        {
-			          "Name": {
-			            "Subject": {
-			              "Role": "dim_site"
-			            },
-			            "Name": {
-			              "Role": "dim_site.site_name"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "site_names_are_names_IDs_of_dim_sites"
-			        },
-			        {
 			          "Attribute": {
 			            "Subject": {
-			              "Role": "dim_site"
+			              "Role": "mart_pipeline_health"
 			            },
 			            "Object": {
-			              "Role": "dim_site.site_name"
+			              "Role": "mart_pipeline_health.status_colour"
 			            }
 			          },
 			          "State": "Generated",
 			          "Weight": 0.99,
-			          "ID": "dim_sites_have_site_names"
+			          "ID": "mart_pipeline_health_have_status_colour"
 			        }
 			      ]
 			    },
-			    "dim_health_board_is_named_board_code": {
+			    "mart_pipeline_health_has_sources_stuck_running": {
 			      "Binding": {
-			        "ConceptualEntity": "dim_health_board"
+			        "ConceptualEntity": "mart_pipeline_health"
 			      },
 			      "State": "Generated",
 			      "Roles": {
-			        "dim_health_board": {
+			        "mart_pipeline_health": {
 			          "Target": {
-			            "Entity": "dim_health_board"
+			            "Entity": "mart_pipeline_health"
 			          }
 			        },
-			        "dim_health_board.board_code": {
+			        "mart_pipeline_health.sources_stuck_running": {
 			          "Target": {
-			            "Entity": "dim_health_board.board_code"
+			            "Entity": "mart_pipeline_health.sources_stuck_running"
 			          }
 			        }
 			      },
 			      "Phrasings": [
 			        {
-			          "Name": {
-			            "Subject": {
-			              "Role": "dim_health_board"
-			            },
-			            "Name": {
-			              "Role": "dim_health_board.board_code"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "board_codes_are_names_IDs_of_dim_health_boards"
-			        },
-			        {
 			          "Attribute": {
 			            "Subject": {
-			              "Role": "dim_health_board"
+			              "Role": "mart_pipeline_health"
 			            },
 			            "Object": {
-			              "Role": "dim_health_board.board_code"
+			              "Role": "mart_pipeline_health.sources_stuck_running"
 			            }
 			          },
 			          "State": "Generated",
 			          "Weight": 0.99,
-			          "ID": "dim_health_boards_have_board_codes"
+			          "ID": "mart_pipeline_health_have_sources_stuck_running"
 			        }
 			      ]
 			    },
-			    "dim_health_board_is_named_board_name": {
+			    "mart_pipeline_health_has_is_stuck_running": {
 			      "Binding": {
-			        "ConceptualEntity": "dim_health_board"
+			        "ConceptualEntity": "mart_pipeline_health"
 			      },
 			      "State": "Generated",
 			      "Roles": {
-			        "dim_health_board": {
+			        "mart_pipeline_health": {
 			          "Target": {
-			            "Entity": "dim_health_board"
+			            "Entity": "mart_pipeline_health"
 			          }
 			        },
-			        "dim_health_board.board_name": {
+			        "mart_pipeline_health.is_stuck_running": {
 			          "Target": {
-			            "Entity": "dim_health_board.board_name"
+			            "Entity": "mart_pipeline_health.is_stuck_running"
 			          }
 			        }
 			      },
 			      "Phrasings": [
 			        {
-			          "Name": {
-			            "Subject": {
-			              "Role": "dim_health_board"
-			            },
-			            "Name": {
-			              "Role": "dim_health_board.board_name"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "board_names_are_names_IDs_of_dim_health_boards"
-			        },
-			        {
 			          "Attribute": {
 			            "Subject": {
-			              "Role": "dim_health_board"
+			              "Role": "mart_pipeline_health"
 			            },
 			            "Object": {
-			              "Role": "dim_health_board.board_name"
+			              "Role": "mart_pipeline_health.is_stuck_running"
 			            }
 			          },
 			          "State": "Generated",
 			          "Weight": 0.99,
-			          "ID": "dim_health_boards_have_board_names"
+			          "ID": "mart_pipeline_health_have_is_stuck_running"
 			        }
 			      ]
 			    },
-			    "dim_attendance_category_is_named_category_name": {
+			    "mart_pipeline_health_has_day_since_last_success": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.day_since_last_success": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.day_since_last_success"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.day_since_last_success"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_day_since_last_success"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_last_successful_run_at_utc": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.last_successful_run_at_utc": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.last_successful_run_at_utc"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.last_successful_run_at_utc"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_last_successful_run_at_utc"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_error_message": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.error_message": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.error_message"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.error_message"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_error_messages"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_row_revised": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.row_revised": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.row_revised"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.row_revised"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_row_revised"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_row_rejected": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.row_rejected": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.row_rejected"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.row_rejected"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_row_rejected"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_row_loaded": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.row_loaded": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.row_loaded"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.row_loaded"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_row_loaded"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_row_extracted": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.row_extracted": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.row_extracted"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.row_extracted"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_row_extracted"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_duration_second": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.duration_second": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.duration_second"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.duration_second"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_duration_seconds"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_finished_at_utc": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.finished_at_utc": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.finished_at_utc"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.finished_at_utc"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_finished_at_utc"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_started_at_utc": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.started_at_utc": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.started_at_utc"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.started_at_utc"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_started_at_utc"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_status": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.status": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.status"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.status"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_statuses"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_batch_id": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.batch_id": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.batch_id"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.batch_id"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_batch_ids"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_has_source": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.source": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.source"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_pipeline_health"
+			            },
+			            "Object": {
+			              "Role": "mart_pipeline_health.source"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_pipeline_health_have_sources"
+			        }
+			      ]
+			    },
+			    "mart_rate_has_population_estimate_caption_latest_week": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_rates"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_rate": {
+			          "Target": {
+			            "Entity": "mart_rate"
+			          }
+			        },
+			        "mart_rate.population_estimate_caption_latest_week": {
+			          "Target": {
+			            "Entity": "mart_rate.population_estimate_caption_latest_week"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_rate"
+			            },
+			            "Object": {
+			              "Role": "mart_rate.population_estimate_caption_latest_week"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_rates_have_population_estimate_caption_latest_week"
+			        }
+			      ]
+			    },
+			    "mart_rate_has_attendances_per_100000_latest_week": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_rates"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_rate": {
+			          "Target": {
+			            "Entity": "mart_rate"
+			          }
+			        },
+			        "mart_rate.attendances_per_100000_latest_week": {
+			          "Target": {
+			            "Entity": "mart_rate.attendances_per_100000_latest_week"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_rate"
+			            },
+			            "Object": {
+			              "Role": "mart_rate.attendances_per_100000_latest_week"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_rates_have_attendances_per_100000_latest_week"
+			        }
+			      ]
+			    },
+			    "mart_rate_has_population_estimate_caption": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_rates"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_rate": {
+			          "Target": {
+			            "Entity": "mart_rate"
+			          }
+			        },
+			        "mart_rate.population_estimate_caption": {
+			          "Target": {
+			            "Entity": "mart_rate.population_estimate_caption"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_rate"
+			            },
+			            "Object": {
+			              "Role": "mart_rate.population_estimate_caption"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_rates_have_population_estimate_caption"
+			        }
+			      ]
+			    },
+			    "mart_rate_has_population_years_used": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_rates"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_rate": {
+			          "Target": {
+			            "Entity": "mart_rate"
+			          }
+			        },
+			        "mart_rate.population_years_used": {
+			          "Target": {
+			            "Entity": "mart_rate.population_years_used"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_rate"
+			            },
+			            "Object": {
+			              "Role": "mart_rate.population_years_used"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_rates_have_population_years_used"
+			        }
+			      ]
+			    },
+			    "mart_rate_has_weekly_population": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_rates"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_rate": {
+			          "Target": {
+			            "Entity": "mart_rate"
+			          }
+			        },
+			        "mart_rate.weekly_population": {
+			          "Target": {
+			            "Entity": "mart_rate.weekly_population"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_rate"
+			            },
+			            "Object": {
+			              "Role": "mart_rate.weekly_population"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_rates_have_weekly_population"
+			        },
+			        {
+			          "Adjective": {
+			            "Subject": {
+			              "Role": "mart_rate"
+			            },
+			            "Adjectives": [
+			              {
+			                "large": {
+			                  "State": "Generated"
+			                }
+			              },
+			              {
+			                "big": {
+			                  "State": "Generated"
+			                }
+			              },
+			              {
+			                "populated": {
+			                  "State": "Generated"
+			                }
+			              }
+			            ],
+			            "Antonyms": [
+			              {
+			                "small": {
+			                  "State": "Generated"
+			                }
+			              }
+			            ],
+			            "Measurement": {
+			              "Role": "mart_rate.weekly_population"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "weekly_population_indicates_how_large_mart_rates_are"
+			        }
+			      ]
+			    },
+			    "mart_rate_has_attendances_per_100000": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_rates"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_rate": {
+			          "Target": {
+			            "Entity": "mart_rate"
+			          }
+			        },
+			        "mart_rate.attendances_per_100000": {
+			          "Target": {
+			            "Entity": "mart_rate.attendances_per_100000"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_rate"
+			            },
+			            "Object": {
+			              "Role": "mart_rate.attendances_per_100000"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_rates_have_attendances_per_100000"
+			        }
+			      ]
+			    },
+			    "mart_rate_has_used_fallback_population_year": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_rates"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_rate": {
+			          "Target": {
+			            "Entity": "mart_rate"
+			          }
+			        },
+			        "mart_rate.used_fallback_population_year": {
+			          "Target": {
+			            "Entity": "mart_rate.used_fallback_population_year"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_rate"
+			            },
+			            "Object": {
+			              "Role": "mart_rate.used_fallback_population_year"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_rates_have_used_fallback_population_years"
+			        }
+			      ]
+			    },
+			    "mart_rate_has_population_year": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_rates"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_rate": {
+			          "Target": {
+			            "Entity": "mart_rate"
+			          }
+			        },
+			        "mart_rate.population_year": {
+			          "Target": {
+			            "Entity": "mart_rate.population_year"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "mart_rate"
+			            },
+			            "Object": {
+			              "Role": "mart_rate.population_year"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "mart_rates_have_population_years"
+			        }
+			      ]
+			    },
+			    "dim_attendance_category_has_category_name": {
 			      "Binding": {
 			        "ConceptualEntity": "dim_attendance_category"
 			      },
@@ -6670,19 +7512,6 @@ cultureInfo en-GB
 			      },
 			      "Phrasings": [
 			        {
-			          "Name": {
-			            "Subject": {
-			              "Role": "dim_attendance_category"
-			            },
-			            "Name": {
-			              "Role": "dim_attendance_category.category_name"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "category_names_are_names_IDs_of_dim_attendance_categories"
-			        },
-			        {
 			          "Attribute": {
 			            "Subject": {
 			              "Role": "dim_attendance_category"
@@ -6694,6 +7523,1532 @@ cultureInfo en-GB
 			          "State": "Generated",
 			          "Weight": 0.99,
 			          "ID": "dim_attendance_categories_have_category_names"
+			        },
+			        {
+			          "Name": {
+			            "Subject": {
+			              "Role": "dim_attendance_category"
+			            },
+			            "Name": {
+			              "Role": "dim_attendance_category.category_name"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "category_names_are_names_IDs_of_dim_attendance_categories"
+			        }
+			      ]
+			    },
+			    "dim_health_board_has_country": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_health_board"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_health_board": {
+			          "Target": {
+			            "Entity": "dim_health_board"
+			          }
+			        },
+			        "dim_health_board.country": {
+			          "Target": {
+			            "Entity": "dim_health_board.country"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_health_board"
+			            },
+			            "Object": {
+			              "Role": "dim_health_board.country"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_health_boards_have_countries"
+			        }
+			      ]
+			    },
+			    "dim_health_board_has_board_name": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_health_board"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_health_board": {
+			          "Target": {
+			            "Entity": "dim_health_board"
+			          }
+			        },
+			        "dim_health_board.board_name": {
+			          "Target": {
+			            "Entity": "dim_health_board.board_name"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_health_board"
+			            },
+			            "Object": {
+			              "Role": "dim_health_board.board_name"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_health_boards_have_board_names"
+			        },
+			        {
+			          "Name": {
+			            "Subject": {
+			              "Role": "dim_health_board"
+			            },
+			            "Name": {
+			              "Role": "dim_health_board.board_name"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "board_names_are_names_IDs_of_dim_health_boards"
+			        }
+			      ]
+			    },
+			    "dim_health_board_has_board_code": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_health_board"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_health_board": {
+			          "Target": {
+			            "Entity": "dim_health_board"
+			          }
+			        },
+			        "dim_health_board.board_code": {
+			          "Target": {
+			            "Entity": "dim_health_board.board_code"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_health_board"
+			            },
+			            "Object": {
+			              "Role": "dim_health_board.board_code"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_health_boards_have_board_codes"
+			        },
+			        {
+			          "Name": {
+			            "Subject": {
+			              "Role": "dim_health_board"
+			            },
+			            "Name": {
+			              "Role": "dim_health_board.board_code"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "board_codes_are_names_IDs_of_dim_health_boards"
+			        }
+			      ]
+			    },
+			    "dim_site_has_status": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_site"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_site": {
+			          "Target": {
+			            "Entity": "dim_site"
+			          }
+			        },
+			        "dim_site.status": {
+			          "Target": {
+			            "Entity": "dim_site.status"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_site"
+			            },
+			            "Object": {
+			              "Role": "dim_site.status"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_sites_have_statuses"
+			        }
+			      ]
+			    },
+			    "dim_site_has_department_type": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_site"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_site": {
+			          "Target": {
+			            "Entity": "dim_site"
+			          }
+			        },
+			        "dim_site.department_type": {
+			          "Target": {
+			            "Entity": "dim_site.department_type"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_site"
+			            },
+			            "Object": {
+			              "Role": "dim_site.department_type"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_sites_have_department_types"
+			        }
+			      ]
+			    },
+			    "dim_site_has_postcode": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_site"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_site": {
+			          "Target": {
+			            "Entity": "dim_site"
+			          }
+			        },
+			        "dim_site.postcode": {
+			          "Target": {
+			            "Entity": "dim_site.postcode"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_site"
+			            },
+			            "Object": {
+			              "Role": "dim_site.postcode"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_sites_have_postcodes"
+			        }
+			      ]
+			    },
+			    "dim_site_has_health_board_code": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_site"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_site": {
+			          "Target": {
+			            "Entity": "dim_site"
+			          }
+			        },
+			        "dim_site.health_board_code": {
+			          "Target": {
+			            "Entity": "dim_site.health_board_code"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_site"
+			            },
+			            "Object": {
+			              "Role": "dim_site.health_board_code"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_sites_have_health_board_codes"
+			        }
+			      ]
+			    },
+			    "dim_site_has_site_name": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_site"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_site": {
+			          "Target": {
+			            "Entity": "dim_site"
+			          }
+			        },
+			        "dim_site.site_name": {
+			          "Target": {
+			            "Entity": "dim_site.site_name"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_site"
+			            },
+			            "Object": {
+			              "Role": "dim_site.site_name"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_sites_have_site_names"
+			        },
+			        {
+			          "Name": {
+			            "Subject": {
+			              "Role": "dim_site"
+			            },
+			            "Name": {
+			              "Role": "dim_site.site_name"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "site_names_are_names_IDs_of_dim_sites"
+			        }
+			      ]
+			    },
+			    "dim_site_has_site_code": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_site"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_site": {
+			          "Target": {
+			            "Entity": "dim_site"
+			          }
+			        },
+			        "dim_site.site_code": {
+			          "Target": {
+			            "Entity": "dim_site.site_code"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_site"
+			            },
+			            "Object": {
+			              "Role": "dim_site.site_code"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_sites_have_site_codes"
+			        },
+			        {
+			          "Name": {
+			            "Subject": {
+			              "Role": "dim_site"
+			            },
+			            "Name": {
+			              "Role": "dim_site.site_code"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "site_codes_are_names_IDs_of_dim_sites"
+			        }
+			      ]
+			    },
+			    "dim_date_has_is_winter": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_date"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_date": {
+			          "Target": {
+			            "Entity": "dim_date"
+			          }
+			        },
+			        "dim_date.is_winter": {
+			          "Target": {
+			            "Entity": "dim_date.is_winter"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_date"
+			            },
+			            "Object": {
+			              "Role": "dim_date.is_winter"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_dates_have_is_winters"
+			        }
+			      ]
+			    },
+			    "dim_date_has_financial_year": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_date"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_date": {
+			          "Target": {
+			            "Entity": "dim_date"
+			          }
+			        },
+			        "dim_date.financial_year": {
+			          "Target": {
+			            "Entity": "dim_date.financial_year"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_date"
+			            },
+			            "Object": {
+			              "Role": "dim_date.financial_year"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_dates_have_financial_years"
+			        }
+			      ]
+			    },
+			    "dim_date_has_quarter_number": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_date"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_date": {
+			          "Target": {
+			            "Entity": "dim_date"
+			          }
+			        },
+			        "dim_date.quarter_number": {
+			          "Target": {
+			            "Entity": "dim_date.quarter_number"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_date"
+			            },
+			            "Object": {
+			              "Role": "dim_date.quarter_number"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_dates_have_quarter_numbers"
+			        }
+			      ]
+			    },
+			    "dim_date_has_month_number": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_date"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_date": {
+			          "Target": {
+			            "Entity": "dim_date"
+			          }
+			        },
+			        "dim_date.month_number": {
+			          "Target": {
+			            "Entity": "dim_date.month_number"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_date"
+			            },
+			            "Object": {
+			              "Role": "dim_date.month_number"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_dates_have_month_numbers"
+			        }
+			      ]
+			    },
+			    "dim_date_has_iso_week": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_date"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_date": {
+			          "Target": {
+			            "Entity": "dim_date"
+			          }
+			        },
+			        "dim_date.iso_week": {
+			          "Target": {
+			            "Entity": "dim_date.iso_week"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_date"
+			            },
+			            "Object": {
+			              "Role": "dim_date.iso_week"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_dates_have_iso_weeks"
+			        }
+			      ]
+			    },
+			    "dim_date_has_iso_year": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_date"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_date": {
+			          "Target": {
+			            "Entity": "dim_date"
+			          }
+			        },
+			        "dim_date.iso_year": {
+			          "Target": {
+			            "Entity": "dim_date.iso_year"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_date"
+			            },
+			            "Object": {
+			              "Role": "dim_date.iso_year"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_dates_have_iso_years"
+			        }
+			      ]
+			    },
+			    "dim_date_has_full_date": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_date"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_date": {
+			          "Target": {
+			            "Entity": "dim_date"
+			          }
+			        },
+			        "dim_date.full_date": {
+			          "Target": {
+			            "Entity": "dim_date.full_date"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "dim_date"
+			            },
+			            "Object": {
+			              "Role": "dim_date.full_date"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_dates_have_full_dates"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_board_rank_by_13w_share_latest_week": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.board_rank_by_13w_share_latest_week": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.board_rank_by_13w_share_latest_week"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.board_rank_by_13w_share_latest_week"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_board_rank_by_13w_share_latest_week"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_rolling_13w_share_latest_week": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.rolling_13w_share_latest_week": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.rolling_13w_share_latest_week"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.rolling_13w_share_latest_week"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_rolling_13w_share_latest_week"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_board_rank_by_weekly_share": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.board_rank_by_weekly_share": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.board_rank_by_weekly_share"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.board_rank_by_weekly_share"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_board_rank_by_weekly_share"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_board_rank_by_13w_share": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.board_rank_by_13w_share": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.board_rank_by_13w_share"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.board_rank_by_13w_share"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_board_rank_by_13w_share"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_WoW_change_share_within_4_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.WoW_change_share_within_4_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.WoW_change_share_within_4_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.WoW_change_share_within_4_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_WoW_change_share_within_4_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_WoW_change_attendances": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.WoW_change_attendances": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.WoW_change_attendances"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.WoW_change_attendances"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_WoW_change_attendances"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_YoY_change_share_within_4_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.YoY_change_share_within_4_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.YoY_change_share_within_4_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.YoY_change_share_within_4_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_YoY_change_share_within_4_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_YoY_change_attendances": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.YoY_change_attendances": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.YoY_change_attendances"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.YoY_change_attendances"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_YoY_change_attendances"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_share_within_4_hours_prior_year": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.share_within_4_hours_prior_year": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.share_within_4_hours_prior_year"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.share_within_4_hours_prior_year"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_share_within_4_hours_prior_year"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_attendances_prior_year": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.attendances_prior_year": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.attendances_prior_year"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.attendances_prior_year"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_attendances_prior_year"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_rolling_13w_share_within_4_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.rolling_13w_share_within_4_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.rolling_13w_share_within_4_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.rolling_13w_share_within_4_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_rolling_13w_share_within_4_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_rolling_13w_within_4_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.rolling_13w_within_4_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.rolling_13w_within_4_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.rolling_13w_within_4_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_rolling_13w_within_4_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_rolling_13w_attendances": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.rolling_13w_attendances": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.rolling_13w_attendances"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.rolling_13w_attendances"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_rolling_13w_attendances"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_rolling_4w_share_within_4_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.rolling_4w_share_within_4_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.rolling_4w_share_within_4_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.rolling_4w_share_within_4_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_rolling_4w_share_within_4_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_rolling_4w_within_4_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.rolling_4w_within_4_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.rolling_4w_within_4_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.rolling_4w_within_4_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_rolling_4w_within_4_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_rolling_4w_attendances": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.rolling_4w_attendances": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.rolling_4w_attendances"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.rolling_4w_attendances"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_rolling_4w_attendances"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_latest_week_ending": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.latest_week_ending": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.latest_week_ending"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.latest_week_ending"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_latest_week_ending"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_share_within_4_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.share_within_4_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.share_within_4_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.share_within_4_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_share_within_4_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_over_12_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.over_12_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.over_12_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.over_12_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_over_12_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_over_8_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.over_8_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.over_8_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.over_8_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_over_8_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_over_4_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.over_4_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.over_4_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.over_4_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_over_4_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_within_4_hours": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.within_4_hours": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.within_4_hours"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.within_4_hours"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_within_4_hours"
+			        }
+			      ]
+			    },
+			    "fct_ed_weekly_has_total_attendances": {
+			      "Binding": {
+			        "ConceptualEntity": "fct_ed_weekly"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "fct_ed_weekly": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly"
+			          }
+			        },
+			        "fct_ed_weekly.total_attendances": {
+			          "Target": {
+			            "Entity": "fct_ed_weekly.total_attendances"
+			          }
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Attribute": {
+			            "Subject": {
+			              "Role": "fct_ed_weekly"
+			            },
+			            "Object": {
+			              "Role": "fct_ed_weekly.total_attendances"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "fct_ed_weeklies_have_total_attendances"
+			        }
+			      ]
+			    },
+			    "dim_health_board_in_country": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_health_board"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_health_board": {
+			          "Target": {
+			            "Entity": "dim_health_board"
+			          }
+			        },
+			        "dim_health_board.country": {
+			          "Target": {
+			            "Entity": "dim_health_board.country"
+			          }
+			        }
+			      },
+			      "SemanticSlots": {
+			        "Where": {
+			          "Role": "dim_health_board.country"
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Preposition": {
+			            "Subject": {
+			              "Role": "dim_health_board"
+			            },
+			            "Prepositions": [
+			              {
+			                "in": {
+			                  "State": "Generated"
+			                }
+			              }
+			            ],
+			            "Object": {
+			              "Role": "dim_health_board.country"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_health_boards_are_in_countries"
+			        }
+			      ]
+			    },
+			    "dim_site_in_postcode": {
+			      "Binding": {
+			        "ConceptualEntity": "dim_site"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "dim_site": {
+			          "Target": {
+			            "Entity": "dim_site"
+			          }
+			        },
+			        "dim_site.postcode": {
+			          "Target": {
+			            "Entity": "dim_site.postcode"
+			          }
+			        }
+			      },
+			      "SemanticSlots": {
+			        "Where": {
+			          "Role": "dim_site.postcode"
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Preposition": {
+			            "Subject": {
+			              "Role": "dim_site"
+			            },
+			            "Prepositions": [
+			              {
+			                "in": {
+			                  "State": "Generated"
+			                }
+			              }
+			            ],
+			            "Object": {
+			              "Role": "dim_site.postcode"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.99,
+			          "ID": "dim_sites_are_in_postcodes"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_is_finished_on_finished_at_utc": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.finished_at_utc": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.finished_at_utc"
+			          }
+			        }
+			      },
+			      "SemanticSlots": {
+			        "When": {
+			          "Role": "mart_pipeline_health.finished_at_utc"
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Verb": {
+			            "Verbs": [
+			              {
+			                "finish": {
+			                  "State": "Generated"
+			                }
+			              }
+			            ],
+			            "Object": {
+			              "Role": "mart_pipeline_health"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.9,
+			          "ID": "mart_pipeline_health_are_finished_on_finished_at_utc"
+			        }
+			      ]
+			    },
+			    "mart_pipeline_health_is_started_on_started_at_utc": {
+			      "Binding": {
+			        "ConceptualEntity": "mart_pipeline_health"
+			      },
+			      "State": "Generated",
+			      "Roles": {
+			        "mart_pipeline_health": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health"
+			          }
+			        },
+			        "mart_pipeline_health.started_at_utc": {
+			          "Target": {
+			            "Entity": "mart_pipeline_health.started_at_utc"
+			          }
+			        }
+			      },
+			      "SemanticSlots": {
+			        "When": {
+			          "Role": "mart_pipeline_health.started_at_utc"
+			        }
+			      },
+			      "Phrasings": [
+			        {
+			          "Verb": {
+			            "Verbs": [
+			              {
+			                "start": {
+			                  "State": "Generated"
+			                }
+			              }
+			            ],
+			            "Object": {
+			              "Role": "mart_pipeline_health"
+			            }
+			          },
+			          "State": "Generated",
+			          "Weight": 0.9,
+			          "ID": "mart_pipeline_health_are_started_on_started_at_utc"
 			        }
 			      ]
 			    },
@@ -6744,2131 +9099,6 @@ cultureInfo en-GB
 			          "State": "Generated",
 			          "Weight": 0.99,
 			          "ID": "some_dim_dates_are_winter_dim_dates"
-			        }
-			      ]
-			    },
-			    "mart_rate_is_large": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_rates"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_rate": {
-			          "Target": {
-			            "Entity": "mart_rate"
-			          }
-			        },
-			        "mart_rate.weekly_population": {
-			          "Target": {
-			            "Entity": "mart_rate.weekly_population"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Adjective": {
-			            "Subject": {
-			              "Role": "mart_rate"
-			            },
-			            "Adjectives": [
-			              {
-			                "large": {
-			                  "State": "Generated"
-			                }
-			              },
-			              {
-			                "big": {
-			                  "State": "Generated"
-			                }
-			              },
-			              {
-			                "populated": {
-			                  "State": "Generated"
-			                }
-			              }
-			            ],
-			            "Antonyms": [
-			              {
-			                "small": {
-			                  "State": "Generated"
-			                }
-			              }
-			            ],
-			            "Measurement": {
-			              "Role": "mart_rate.weekly_population"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "weekly_population_indicates_how_large_mart_rates_are"
-			        },
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_rate"
-			            },
-			            "Object": {
-			              "Role": "mart_rate.weekly_population"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_rates_have_weekly_population"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_is_started_on_started_at_utc": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.started_at_utc": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.started_at_utc"
-			          }
-			        }
-			      },
-			      "SemanticSlots": {
-			        "When": {
-			          "Role": "mart_pipeline_health.started_at_utc"
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Verb": {
-			            "Verbs": [
-			              {
-			                "start": {
-			                  "State": "Generated"
-			                }
-			              }
-			            ],
-			            "Object": {
-			              "Role": "mart_pipeline_health"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.9,
-			          "ID": "mart_pipeline_health_are_started_on_started_at_utc"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_is_finished_on_finished_at_utc": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.finished_at_utc": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.finished_at_utc"
-			          }
-			        }
-			      },
-			      "SemanticSlots": {
-			        "When": {
-			          "Role": "mart_pipeline_health.finished_at_utc"
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Verb": {
-			            "Verbs": [
-			              {
-			                "finish": {
-			                  "State": "Generated"
-			                }
-			              }
-			            ],
-			            "Object": {
-			              "Role": "mart_pipeline_health"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.9,
-			          "ID": "mart_pipeline_health_are_finished_on_finished_at_utc"
-			        }
-			      ]
-			    },
-			    "dim_site_in_postcode": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_site"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_site": {
-			          "Target": {
-			            "Entity": "dim_site"
-			          }
-			        },
-			        "dim_site.postcode": {
-			          "Target": {
-			            "Entity": "dim_site.postcode"
-			          }
-			        }
-			      },
-			      "SemanticSlots": {
-			        "Where": {
-			          "Role": "dim_site.postcode"
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Preposition": {
-			            "Subject": {
-			              "Role": "dim_site"
-			            },
-			            "Prepositions": [
-			              {
-			                "in": {
-			                  "State": "Generated"
-			                }
-			              }
-			            ],
-			            "Object": {
-			              "Role": "dim_site.postcode"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_sites_are_in_postcodes"
-			        }
-			      ]
-			    },
-			    "dim_health_board_in_country": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_health_board"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_health_board": {
-			          "Target": {
-			            "Entity": "dim_health_board"
-			          }
-			        },
-			        "dim_health_board.country": {
-			          "Target": {
-			            "Entity": "dim_health_board.country"
-			          }
-			        }
-			      },
-			      "SemanticSlots": {
-			        "Where": {
-			          "Role": "dim_health_board.country"
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Preposition": {
-			            "Subject": {
-			              "Role": "dim_health_board"
-			            },
-			            "Prepositions": [
-			              {
-			                "in": {
-			                  "State": "Generated"
-			                }
-			              }
-			            ],
-			            "Object": {
-			              "Role": "dim_health_board.country"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_health_boards_are_in_countries"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_total_attendances": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.total_attendances": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.total_attendances"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.total_attendances"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_total_attendances"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_within_4_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.within_4_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.within_4_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.within_4_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_within_4_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_over_4_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.over_4_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.over_4_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.over_4_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_over_4_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_over_8_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.over_8_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.over_8_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.over_8_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_over_8_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_over_12_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.over_12_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.over_12_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.over_12_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_over_12_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_share_within_4_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.share_within_4_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.share_within_4_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.share_within_4_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_share_within_4_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_latest_week_ending": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.latest_week_ending": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.latest_week_ending"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.latest_week_ending"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_latest_week_ending"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_rolling_4w_attendances": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.rolling_4w_attendances": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.rolling_4w_attendances"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.rolling_4w_attendances"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_rolling_4w_attendances"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_rolling_4w_within_4_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.rolling_4w_within_4_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.rolling_4w_within_4_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.rolling_4w_within_4_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_rolling_4w_within_4_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_rolling_4w_share_within_4_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.rolling_4w_share_within_4_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.rolling_4w_share_within_4_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.rolling_4w_share_within_4_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_rolling_4w_share_within_4_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_rolling_13w_attendances": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.rolling_13w_attendances": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.rolling_13w_attendances"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.rolling_13w_attendances"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_rolling_13w_attendances"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_rolling_13w_within_4_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.rolling_13w_within_4_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.rolling_13w_within_4_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.rolling_13w_within_4_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_rolling_13w_within_4_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_rolling_13w_share_within_4_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.rolling_13w_share_within_4_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.rolling_13w_share_within_4_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.rolling_13w_share_within_4_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_rolling_13w_share_within_4_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_attendances_prior_year": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.attendances_prior_year": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.attendances_prior_year"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.attendances_prior_year"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_attendances_prior_year"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_share_within_4_hours_prior_year": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.share_within_4_hours_prior_year": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.share_within_4_hours_prior_year"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.share_within_4_hours_prior_year"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_share_within_4_hours_prior_year"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_YoY_change_attendances": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.YoY_change_attendances": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.YoY_change_attendances"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.YoY_change_attendances"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_YoY_change_attendances"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_YoY_change_share_within_4_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.YoY_change_share_within_4_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.YoY_change_share_within_4_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.YoY_change_share_within_4_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_YoY_change_share_within_4_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_WoW_change_attendances": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.WoW_change_attendances": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.WoW_change_attendances"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.WoW_change_attendances"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_WoW_change_attendances"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_WoW_change_share_within_4_hours": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.WoW_change_share_within_4_hours": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.WoW_change_share_within_4_hours"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.WoW_change_share_within_4_hours"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_WoW_change_share_within_4_hours"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_board_rank_by_13w_share": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.board_rank_by_13w_share": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.board_rank_by_13w_share"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.board_rank_by_13w_share"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_board_rank_by_13w_share"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_board_rank_by_weekly_share": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.board_rank_by_weekly_share": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.board_rank_by_weekly_share"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.board_rank_by_weekly_share"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_board_rank_by_weekly_share"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_rolling_13w_share_latest_week": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.rolling_13w_share_latest_week": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.rolling_13w_share_latest_week"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.rolling_13w_share_latest_week"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_rolling_13w_share_latest_week"
-			        }
-			      ]
-			    },
-			    "fct_ed_weekly_has_board_rank_by_13w_share_latest_week": {
-			      "Binding": {
-			        "ConceptualEntity": "fct_ed_weekly"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "fct_ed_weekly": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly"
-			          }
-			        },
-			        "fct_ed_weekly.board_rank_by_13w_share_latest_week": {
-			          "Target": {
-			            "Entity": "fct_ed_weekly.board_rank_by_13w_share_latest_week"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "fct_ed_weekly"
-			            },
-			            "Object": {
-			              "Role": "fct_ed_weekly.board_rank_by_13w_share_latest_week"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "fct_ed_weeklies_have_board_rank_by_13w_share_latest_week"
-			        }
-			      ]
-			    },
-			    "dim_date_has_full_date": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_date"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_date": {
-			          "Target": {
-			            "Entity": "dim_date"
-			          }
-			        },
-			        "dim_date.full_date": {
-			          "Target": {
-			            "Entity": "dim_date.full_date"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_date"
-			            },
-			            "Object": {
-			              "Role": "dim_date.full_date"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_dates_have_full_dates"
-			        }
-			      ]
-			    },
-			    "dim_date_has_iso_year": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_date"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_date": {
-			          "Target": {
-			            "Entity": "dim_date"
-			          }
-			        },
-			        "dim_date.iso_year": {
-			          "Target": {
-			            "Entity": "dim_date.iso_year"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_date"
-			            },
-			            "Object": {
-			              "Role": "dim_date.iso_year"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_dates_have_iso_years"
-			        }
-			      ]
-			    },
-			    "dim_date_has_iso_week": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_date"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_date": {
-			          "Target": {
-			            "Entity": "dim_date"
-			          }
-			        },
-			        "dim_date.iso_week": {
-			          "Target": {
-			            "Entity": "dim_date.iso_week"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_date"
-			            },
-			            "Object": {
-			              "Role": "dim_date.iso_week"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_dates_have_iso_weeks"
-			        }
-			      ]
-			    },
-			    "dim_date_has_month_number": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_date"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_date": {
-			          "Target": {
-			            "Entity": "dim_date"
-			          }
-			        },
-			        "dim_date.month_number": {
-			          "Target": {
-			            "Entity": "dim_date.month_number"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_date"
-			            },
-			            "Object": {
-			              "Role": "dim_date.month_number"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_dates_have_month_numbers"
-			        }
-			      ]
-			    },
-			    "dim_date_has_quarter_number": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_date"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_date": {
-			          "Target": {
-			            "Entity": "dim_date"
-			          }
-			        },
-			        "dim_date.quarter_number": {
-			          "Target": {
-			            "Entity": "dim_date.quarter_number"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_date"
-			            },
-			            "Object": {
-			              "Role": "dim_date.quarter_number"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_dates_have_quarter_numbers"
-			        }
-			      ]
-			    },
-			    "dim_date_has_financial_year": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_date"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_date": {
-			          "Target": {
-			            "Entity": "dim_date"
-			          }
-			        },
-			        "dim_date.financial_year": {
-			          "Target": {
-			            "Entity": "dim_date.financial_year"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_date"
-			            },
-			            "Object": {
-			              "Role": "dim_date.financial_year"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_dates_have_financial_years"
-			        }
-			      ]
-			    },
-			    "dim_date_has_is_winter": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_date"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_date": {
-			          "Target": {
-			            "Entity": "dim_date"
-			          }
-			        },
-			        "dim_date.is_winter": {
-			          "Target": {
-			            "Entity": "dim_date.is_winter"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_date"
-			            },
-			            "Object": {
-			              "Role": "dim_date.is_winter"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_dates_have_is_winters"
-			        }
-			      ]
-			    },
-			    "dim_site_has_health_board_code": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_site"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_site": {
-			          "Target": {
-			            "Entity": "dim_site"
-			          }
-			        },
-			        "dim_site.health_board_code": {
-			          "Target": {
-			            "Entity": "dim_site.health_board_code"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_site"
-			            },
-			            "Object": {
-			              "Role": "dim_site.health_board_code"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_sites_have_health_board_codes"
-			        }
-			      ]
-			    },
-			    "dim_site_has_postcode": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_site"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_site": {
-			          "Target": {
-			            "Entity": "dim_site"
-			          }
-			        },
-			        "dim_site.postcode": {
-			          "Target": {
-			            "Entity": "dim_site.postcode"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_site"
-			            },
-			            "Object": {
-			              "Role": "dim_site.postcode"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_sites_have_postcodes"
-			        }
-			      ]
-			    },
-			    "dim_site_has_department_type": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_site"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_site": {
-			          "Target": {
-			            "Entity": "dim_site"
-			          }
-			        },
-			        "dim_site.department_type": {
-			          "Target": {
-			            "Entity": "dim_site.department_type"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_site"
-			            },
-			            "Object": {
-			              "Role": "dim_site.department_type"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_sites_have_department_types"
-			        }
-			      ]
-			    },
-			    "dim_site_has_status": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_site"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_site": {
-			          "Target": {
-			            "Entity": "dim_site"
-			          }
-			        },
-			        "dim_site.status": {
-			          "Target": {
-			            "Entity": "dim_site.status"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_site"
-			            },
-			            "Object": {
-			              "Role": "dim_site.status"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_sites_have_statuses"
-			        }
-			      ]
-			    },
-			    "dim_health_board_has_country": {
-			      "Binding": {
-			        "ConceptualEntity": "dim_health_board"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "dim_health_board": {
-			          "Target": {
-			            "Entity": "dim_health_board"
-			          }
-			        },
-			        "dim_health_board.country": {
-			          "Target": {
-			            "Entity": "dim_health_board.country"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "dim_health_board"
-			            },
-			            "Object": {
-			              "Role": "dim_health_board.country"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "dim_health_boards_have_countries"
-			        }
-			      ]
-			    },
-			    "mart_rate_has_population_year": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_rates"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_rate": {
-			          "Target": {
-			            "Entity": "mart_rate"
-			          }
-			        },
-			        "mart_rate.population_year": {
-			          "Target": {
-			            "Entity": "mart_rate.population_year"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_rate"
-			            },
-			            "Object": {
-			              "Role": "mart_rate.population_year"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_rates_have_population_years"
-			        }
-			      ]
-			    },
-			    "mart_rate_has_used_fallback_population_year": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_rates"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_rate": {
-			          "Target": {
-			            "Entity": "mart_rate"
-			          }
-			        },
-			        "mart_rate.used_fallback_population_year": {
-			          "Target": {
-			            "Entity": "mart_rate.used_fallback_population_year"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_rate"
-			            },
-			            "Object": {
-			              "Role": "mart_rate.used_fallback_population_year"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_rates_have_used_fallback_population_years"
-			        }
-			      ]
-			    },
-			    "mart_rate_has_attendances_per_100000": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_rates"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_rate": {
-			          "Target": {
-			            "Entity": "mart_rate"
-			          }
-			        },
-			        "mart_rate.attendances_per_100000": {
-			          "Target": {
-			            "Entity": "mart_rate.attendances_per_100000"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_rate"
-			            },
-			            "Object": {
-			              "Role": "mart_rate.attendances_per_100000"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_rates_have_attendances_per_100000"
-			        }
-			      ]
-			    },
-			    "mart_rate_has_population_years_used": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_rates"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_rate": {
-			          "Target": {
-			            "Entity": "mart_rate"
-			          }
-			        },
-			        "mart_rate.population_years_used": {
-			          "Target": {
-			            "Entity": "mart_rate.population_years_used"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_rate"
-			            },
-			            "Object": {
-			              "Role": "mart_rate.population_years_used"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_rates_have_population_years_used"
-			        }
-			      ]
-			    },
-			    "mart_rate_has_population_estimate_caption": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_rates"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_rate": {
-			          "Target": {
-			            "Entity": "mart_rate"
-			          }
-			        },
-			        "mart_rate.population_estimate_caption": {
-			          "Target": {
-			            "Entity": "mart_rate.population_estimate_caption"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_rate"
-			            },
-			            "Object": {
-			              "Role": "mart_rate.population_estimate_caption"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_rates_have_population_estimate_caption"
-			        }
-			      ]
-			    },
-			    "mart_rate_has_attendances_per_100000_latest_week": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_rates"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_rate": {
-			          "Target": {
-			            "Entity": "mart_rate"
-			          }
-			        },
-			        "mart_rate.attendances_per_100000_latest_week": {
-			          "Target": {
-			            "Entity": "mart_rate.attendances_per_100000_latest_week"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_rate"
-			            },
-			            "Object": {
-			              "Role": "mart_rate.attendances_per_100000_latest_week"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_rates_have_attendances_per_100000_latest_week"
-			        }
-			      ]
-			    },
-			    "mart_rate_has_population_estimate_caption_latest_week": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_rates"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_rate": {
-			          "Target": {
-			            "Entity": "mart_rate"
-			          }
-			        },
-			        "mart_rate.population_estimate_caption_latest_week": {
-			          "Target": {
-			            "Entity": "mart_rate.population_estimate_caption_latest_week"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_rate"
-			            },
-			            "Object": {
-			              "Role": "mart_rate.population_estimate_caption_latest_week"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_rates_have_population_estimate_caption_latest_week"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_source": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.source": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.source"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.source"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_sources"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_batch_id": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.batch_id": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.batch_id"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.batch_id"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_batch_ids"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_status": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.status": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.status"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.status"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_statuses"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_started_at_utc": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.started_at_utc": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.started_at_utc"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.started_at_utc"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_started_at_utc"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_finished_at_utc": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.finished_at_utc": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.finished_at_utc"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.finished_at_utc"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_finished_at_utc"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_duration_second": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.duration_second": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.duration_second"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.duration_second"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_duration_seconds"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_row_extracted": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.row_extracted": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.row_extracted"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.row_extracted"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_row_extracted"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_row_loaded": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.row_loaded": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.row_loaded"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.row_loaded"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_row_loaded"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_row_rejected": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.row_rejected": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.row_rejected"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.row_rejected"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_row_rejected"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_row_revised": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.row_revised": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.row_revised"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.row_revised"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_row_revised"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_error_message": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.error_message": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.error_message"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.error_message"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_error_messages"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_last_successful_run_at_utc": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.last_successful_run_at_utc": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.last_successful_run_at_utc"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.last_successful_run_at_utc"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_last_successful_run_at_utc"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_day_since_last_success": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.day_since_last_success": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.day_since_last_success"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.day_since_last_success"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_day_since_last_success"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_is_stuck_running": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.is_stuck_running": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.is_stuck_running"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.is_stuck_running"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_is_stuck_running"
-			        }
-			      ]
-			    },
-			    "mart_pipeline_health_has_sources_stuck_running": {
-			      "Binding": {
-			        "ConceptualEntity": "mart_pipeline_health"
-			      },
-			      "State": "Generated",
-			      "Roles": {
-			        "mart_pipeline_health": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health"
-			          }
-			        },
-			        "mart_pipeline_health.sources_stuck_running": {
-			          "Target": {
-			            "Entity": "mart_pipeline_health.sources_stuck_running"
-			          }
-			        }
-			      },
-			      "Phrasings": [
-			        {
-			          "Attribute": {
-			            "Subject": {
-			              "Role": "mart_pipeline_health"
-			            },
-			            "Object": {
-			              "Role": "mart_pipeline_health.sources_stuck_running"
-			            }
-			          },
-			          "State": "Generated",
-			          "Weight": 0.99,
-			          "ID": "mart_pipeline_health_have_sources_stuck_running"
 			        }
 			      ]
 			    },
