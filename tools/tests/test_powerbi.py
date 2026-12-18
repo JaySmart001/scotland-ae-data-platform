@@ -272,11 +272,20 @@ FACT = "definition/tables/fct_ed_weekly.tmdl"
             'TRUE(), "red")',
             "mart_pipeline_health[Stuck running colour]: a formatting measure returns no colour",
         ),
+        # The first version of Status colour had an explicit BLANK() result.
+        # Desktop typed it Variant, and field-value formatting greyed it out.
+        (
+            HEALTH,
+            '"failed", "#C62828",',
+            '"failed", BLANK(),',
+            "mart_pipeline_health[Status colour]: every result must be a text literal (an IF or SWITCH "
+            "with no BLANK() result), or Power BI types it Variant and field-value formatting can't use it",
+        ),
         # A misspelt status would paint every skipped row amber.
         (
             HEALTH,
-            '{"succeeded", "skipped"}',
-            '{"succeeded", "skiped"}',
+            '"skipped", "#1B7F3B"',
+            '"skiped", "#1B7F3B"',
             "mart_pipeline_health[Status colour]: 'skiped' isn't a value the columns it tests can hold",
         ),
         (
@@ -308,6 +317,27 @@ def test_known_statuses_are_the_ones_the_pipeline_writes() -> None:
         re.findall(r"VALUES \(%s, %s, '(\w+)'", audit)
     )
     assert written == mc.KNOWN_VALUES[("mart_pipeline_health", "status")]
+
+
+@pytest.mark.parametrize(
+    ("dax", "text"),
+    [
+        ('"#C62828"', True),
+        ('IF(x = TRUE(), "#C62828")', True),
+        ('IF(x, "#1B7F3B", "#C62828")', True),
+        ('VAR s = MAX(t[c])\nRETURN IF(NOT ISBLANK(s), SWITCH(s, "a", "#1B7F3B", "#D98200"))', True),
+        ('SWITCH(TRUE(), x, "#1B7F3B", y, "#C62828")', True),
+        # What made Desktop refuse Status colour.
+        ('SWITCH(TRUE(), ISBLANK(s), BLANK(), s = "a", "#1B7F3B", "#D98200")', False),
+        ('IF(x, "#1B7F3B", BLANK())', False),
+        ('IF(x, [Some measure], "#C62828")', False),
+        ('IF(x, "#1B7F3B", 0)', False),
+        ('"#1B7F3B" & ""', False),
+        ("VAR s = 1", False),
+    ],
+)
+def test_results_are_text(dax: str, text: bool) -> None:
+    assert mc.results_are_text(dax) is text
 
 
 def test_string_literals_skip_comments() -> None:

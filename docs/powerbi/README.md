@@ -205,7 +205,7 @@ DAX runs only inside Power BI, so the measures are checked the way the SQL Serve
 - exactly one table is marked as the date table, with one `dateTime` key column
 - every `table[column]` and `[measure]` in the measures and in `Parity.dax` exists, brackets balance, and no measures refer to each other in a cycle
 - each partition's query returns exactly the model's columns, and `model.tmdl` lists every table and query
-- every measure in the `Formatting` folder returns at least one colour, every colour is `#RRGGBB`, and every other string it uses is a value the column it tests can hold. Power BI ignores a colour it can't read without an error, and a misspelt `"succeded"` would paint every healthy source amber. The pipeline's statuses are listed in the check, and a test fails if they stop matching the ones `ingestion/ae_pipeline/audit.py` writes.
+- every measure in the `Formatting` folder returns only text literals (an `IF` or `SWITCH`, nested or not, with no `BLANK()` result), returns at least one colour, every colour is `#RRGGBB`, and every other string it uses is a value the column it tests can hold. Power BI ignores a colour it can't read without an error, and a misspelt `"succeded"` would paint every healthy source amber. The pipeline's statuses are listed in the check, and a test fails if they stop matching the ones `ingestion/ae_pipeline/audit.py` writes.
 
 Then, as `reporter`, it checks that every imported column exists in the marts with a compatible type, that the one side of every relationship is unique and every many-side value has a match, and that `dim_date`'s dates are unique, never null and have no gaps, which Power BI requires of a marked date table.
 
@@ -248,6 +248,8 @@ In Desktop 2.161.851.0, conditional formatting rules on the text `status` column
 4. Leave **Apply to** on **Values only**, and choose **OK**.
 
 For coloured text instead of a coloured cell, choose **Font color** in step 1. With a background colour, a cell the measure leaves blank (a healthy `is_stuck_running`, or the total row) keeps the default background.
+
+Field value only offers measures Power BI types as text. Power BI works out a measure's type from its expression, so both measures return nothing but text literals and leave the blank to `IF`. The first `Status colour` had an explicit `BLANK()` result, and Desktop greyed it out with "This field can't be used here because a matching data type is required". A `dataType` line on a measure doesn't help: Microsoft's Tabular Object Model library reads it and then drops it when the model is written back, as Desktop does on save. So `make powerbi-check` checks the expression instead.
 
 On the data this was built on, all four sources had succeeded, so only the green colour shows. The red and amber colours appear when a run fails or is still running.
 
