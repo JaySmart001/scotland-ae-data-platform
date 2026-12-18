@@ -252,7 +252,7 @@ Key questions
 
 ## 2026-12-18: the first refresh from Windows (feature/powerbi-semantic-model)
 
-With the rank fix in, the model opened in Power BI Desktop on the Windows 11 on Arm VM, refreshed from SQL Server across Fusion's NAT network as `reporter`, and all 189 values in the parity query matched what the warehouse says they should be. On the Mac, SQL Server was listening on `172.16.27.1` only and refused connections on loopback and on Wi-Fi. That moves most of the "not verified" list into a "checked" list. Switching the binding back off still needs checking from Windows.
+With the rank fix in, the model opened in Power BI Desktop on the Windows 11 on Arm VM, refreshed from SQL Server across Fusion's NAT network as `reporter`, and all 189 values in the parity query matched what the warehouse says they should be. On the Mac, SQL Server was listening on `172.16.27.1` only and refused connections on loopback and on Wi-Fi. From Windows, `Test-NetConnection` reached port 1433 on that address, and after switching the binding back to loopback it failed while ping still worked, so only SQL Server had gone. That moves the whole "not verified" list about the VM into a "checked" list.
 
 Fusion's shared folders weren't available in the Arm guest, so I work in a clone in Windows and push from there. That made me think about line endings: Git for Windows can be set to leave CRLF alone, and if Power BI Desktop writes CRLF, every line of every TMDL file would show as changed in the first commit. A `.gitattributes` rule now stores everything under `powerbi/` as LF regardless of the clone's settings. I checked that the rule turns a CRLF file into LF on commit in a scratch repository, and that no file in `powerbi/` needed renormalising. A test checks the rule still applies, and that it doesn't touch the CI fixture of PHS rows, which is stored with CRLF line endings.
 
@@ -260,5 +260,5 @@ Key questions
 
 - Why not `* text=auto` for the whole repository? The CI fixture is stored with CRLF line endings, and renormalising it would rewrite a file unrelated to Power BI. Scoping the rule to `powerbi/` leaves it alone.
 - Does the Windows clone need a `.env`? No. Power BI only needs `reporter`'s password, which it keeps in its own credential store.
-- What's left before the report pages? Nothing blocks them. The switch-off check is about tidying up after a refresh, not about the model.
+- Why does ping still succeed after switching off? The VM network is Fusion's and stays up. The check that matters is the TCP test on port 1433, which fails.
 

@@ -242,9 +242,10 @@ On 2026-12-18, with VMware Fusion 26.5 and Windows 11 on Arm on NAT:
 - On the Mac, with `SQLSERVER_BIND_ADDRESS=172.16.27.1`, `docker port` showed `1433/tcp -> 172.16.27.1:1433`, `lsof` showed SQL Server listening on `172.16.27.1:1433` only, and connections to `127.0.0.1:1433` and to the Wi-Fi address were refused.
 - Power BI Desktop 2.161.851.0 opened the project, after the measure name clash described in [Measures](#measures) was fixed, and refreshed every table from SQL Server across the VM network as `reporter`.
 - Both result sets of the parity query matched `parity_expected.md`: all 189 values, including both board ranks and the blank ranks on Scotland's rows. The first run had every board ranked 1st, which is described in [Board ranks](#board-ranks).
+- From Windows (`172.16.27.128`), `Test-NetConnection scotland-ae-sqlserver -Port 1433` reached `172.16.27.1` with `TcpTestSucceeded : True`.
+- Switched off (`SQLSERVER_BIND_ADDRESS=127.0.0.1`, `make sqlserver-up`), `docker port` showed `1433/tcp -> 127.0.0.1:1433`, and from Windows the TCP connection to `172.16.27.1:1433` failed (`TcpTestSucceeded : False`) while ping still succeeded: the VM network stays up, and only SQL Server is unreachable.
 - Fusion shared folders weren't available, so the project is worked on from a clone in Windows.
 
 ## Not verified yet
 
-- Switching the binding off: that `docker port` shows `127.0.0.1:1433` again after `make sqlserver-up` and `Test-NetConnection` from Windows returns `False`.
 - Power BI's own DAX parser is still the only check of the DAX syntax. The TMDL is parsed, validated and written back out with Microsoft's Tabular Object Model library (`Microsoft.AnalysisServices` 19.120.4), and the report files validate against Microsoft's published JSON schemas, but a measure added later is only proven when Desktop loads it.
