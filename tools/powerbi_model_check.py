@@ -55,14 +55,14 @@ NAME = r"'(?:[^']|'')+'|[^\s=']+"
 # conditional formatting, so they must return colours.
 FORMATTING_FOLDER = "Formatting"
 COLOUR = re.compile(r"#[0-9A-Fa-f]{6}")
-# The values a text column can hold, where a formatting measure tests them.
-# The pipeline's statuses are the ones ingestion/ae_pipeline/audit.py writes,
-# and tools/tests/test_powerbi.py fails if the two drift apart.
 # Variable names Desktop rejects with "The syntax for '<name>' is incorrect",
 # in each table tried. Status appears to be a reserved word, not confirmed
 # from Microsoft's documentation. Desktop accepted a VAR named like a column
 # (is_stuck_running), so the clash is with the word, not the column.
 REJECTED_VARIABLE_NAMES = {"status"}
+# The values a text column can hold, where a formatting measure tests them.
+# The pipeline's statuses are the ones ingestion/ae_pipeline/audit.py writes,
+# and tools/tests/test_powerbi.py fails if the two drift apart.
 KNOWN_VALUES = {
     ("mart_pipeline_health", "status"): {"running", "succeeded", "skipped", "failed"},
 }
