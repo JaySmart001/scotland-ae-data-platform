@@ -86,11 +86,17 @@ def test_report_points_at_the_semantic_model_by_relative_path() -> None:
 
 
 def test_no_ip_address_or_password_in_the_project() -> None:
-    for path in POWERBI.rglob("*"):
-        if path.is_file():
-            text = path.read_text()
-            assert not re.search(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", text), path
-            assert "password" not in text.lower(), path
+    # Only files git tracks can be published, so untracked local files such as
+    # Finder's .DS_Store (binary, and git-ignored) are left out.
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z", "--", "powerbi"], cwd=REPO, check=True, capture_output=True, text=True
+    ).stdout.split("\0")
+    paths = [REPO / name for name in tracked if name]
+    assert paths, "git ls-files found nothing under powerbi/"
+    for path in paths:
+        text = path.read_text()
+        assert not re.search(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", text), path
+        assert "password" not in text.lower(), path
 
 
 @pytest.mark.parametrize(
