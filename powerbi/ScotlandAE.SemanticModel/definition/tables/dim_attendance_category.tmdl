@@ -1,15 +1,18 @@
 /// 'Unplanned' and 'New planned'. PHS's 'All' is a total of these, so it
 /// is never a row here (ADR 0001).
 table dim_attendance_category
+	lineageTag: ee20613a-2a75-424d-a32d-684924e16e1a
 
 	column attendance_category_key
 		dataType: string
 		isHidden
+		lineageTag: 153ff740-2a38-4ef0-bd2d-b33b6e6f5265
 		summarizeBy: none
 		sourceColumn: attendance_category_key
 
 	column category_name
 		dataType: string
+		lineageTag: b302f943-8a9d-431c-81ad-afd08bcaabbc
 		summarizeBy: none
 		sourceColumn: category_name
 
@@ -24,3 +27,4 @@ table dim_attendance_category
 					Kept
 
 	annotation PBI_ResultType = Table
+

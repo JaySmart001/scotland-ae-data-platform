@@ -89,7 +89,21 @@ NHS Scotland boards mostly run SQL Server, so the same dbt project also runs on 
 
 ### Power BI
 
-The Power BI model reads the SQL Server marts as `reporter`, which can read `marts` and nothing else. `make sqlserver` now ends by proving that, trying every table in the database as `reporter`. The whole semantic model is in the repository as TMDL text (`powerbi/ScotlandAE.SemanticModel/`): a star schema in Import mode, `dim_date` marked as the date table, and DAX measures that mirror the marts. Shares are always computed from summed counts, rolling windows are blank until full, year-on-year looks 364 days back, and rates divide by the population of the same board-weeks. Power BI Desktop only runs on Windows, so it runs in a VM, and SQL Server can be published on the Mac's VM network address by setting `SQLSERVER_BIND_ADDRESS`. `make sqlserver-up` refuses any address that would reach beyond the Mac. Connection steps, the measures, the parity check and the page checklist are in [docs/powerbi](docs/powerbi/README.md), and the decisions are in [ADR 0014](docs/adr/0014-powerbi-on-sqlserver-marts.md). The report pages are still to be built in Power BI Desktop, and no data is ever committed (`*.pbix` and the project's data cache are ignored).
+The Power BI model reads the SQL Server marts as `reporter`, which can read `marts` and nothing else. `make sqlserver` now ends by proving that, trying every table in the database as `reporter`. The whole semantic model is in the repository as TMDL text (`powerbi/ScotlandAE.SemanticModel/`): a star schema in Import mode, `dim_date` marked as the date table, and DAX measures that mirror the marts. Shares are always computed from summed counts, rolling windows are blank until full, year-on-year looks 364 days back, and rates divide by the population of the same board-weeks. Power BI Desktop only runs on Windows, so it runs in a VM, and SQL Server can be published on the Mac's VM network address by setting `SQLSERVER_BIND_ADDRESS`. `make sqlserver-up` refuses any address that would reach beyond the Mac. Connection steps, the measures, the parity check and the page checklist are in [docs/powerbi](docs/powerbi/README.md), and the decisions are in [ADR 0014](docs/adr/0014-powerbi-on-sqlserver-marts.md). No data is ever committed (`*.pbix` and the project's data cache are ignored).
+
+The three report pages mirror the Metabase dashboards and were built in Power BI Desktop in a Windows 11 on Arm VM, refreshed from SQL Server as `reporter`. Before building them I ran the parity query in Desktop, and all 189 values matched what the warehouse says they should be. Each page carries PHS's caveat, the note on the planned/unplanned breakdown, the latest week and the Open Government Licence attribution. The pipeline status is coloured by a measure (`Status colour`), since conditional formatting rules on a text column only offered numeric conditions.
+
+**Scotland overview**
+
+![Power BI Scotland overview page](docs/images/powerbi_scotland_overview.png)
+
+**Board comparison**, with Scotland's own rate as the table's total row
+
+![Power BI board comparison page](docs/images/powerbi_board_comparison.png)
+
+**Pipeline health**
+
+![Power BI pipeline health page](docs/images/powerbi_pipeline_health.png)
 
 ## Data model
 
@@ -240,7 +254,7 @@ This runs on open-source tools, but NHS Scotland boards commonly run a Microsoft
 | `psycopg` + `ON CONFLICT ... DO UPDATE` | `MERGE` |
 | dbt-postgres | dbt-sqlserver: proven, same project, `make sqlserver`. dbt-fabric for Fabric, not tried |
 | Dagster | Azure Data Factory or a Fabric pipeline (see [ADR 0011](docs/adr/0011-dagster-over-airflow.md) for the gap between them) |
-| Metabase | Power BI: the semantic model is built on the SQL Server marts ([ADR 0014](docs/adr/0014-powerbi-on-sqlserver-marts.md)); the report pages are next |
+| Metabase | Power BI: the semantic model and the three report pages are built on the SQL Server marts ([ADR 0014](docs/adr/0014-powerbi-on-sqlserver-marts.md)), and the Metabase dashboards stay as the open-source equivalent |
 | GitHub Actions | Azure DevOps Pipelines |
 
 ## Limitations and next steps

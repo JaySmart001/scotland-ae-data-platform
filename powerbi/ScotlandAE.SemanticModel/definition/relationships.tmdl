@@ -21,3 +21,4 @@ relationship mart_rates_week_ending
 relationship mart_rates_board_key
 	fromColumn: mart_rates.board_key
 	toColumn: dim_health_board.board_key
+
