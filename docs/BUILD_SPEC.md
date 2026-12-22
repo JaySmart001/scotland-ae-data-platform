@@ -447,7 +447,9 @@ Power BI Desktop only runs on Windows, so the report itself is built by hand the
 
 This starts with a written plan, and nothing is created in Azure until the plan is settled.
 
-- [ ] Plan: the services (a managed database such as Azure Database for PostgreSQL or Azure SQL Database, a scheduled container job, Key Vault for secrets, Blob Storage for the landing zone), Terraform for all of it, a budget alert, the current free-tier limits, and an estimated monthly cost
+The plan is written ([docs/azure/PLAN.md](azure/PLAN.md), [ADR 0015](adr/0015-azure-deployment-and-data-factory.md), prices checked 2026-12-22) and waiting for approval. It proposes Postgres Flexible Server as the system of record, the Azure SQL Database free tier as the Data Factory destination, a Container Apps job for the weekly run, and estimates about £14 a month in steady state, or about £0.15 while the free account's 12 months of Postgres apply.
+
+- [ ] Plan (written, not yet approved): the services (a managed database such as Azure Database for PostgreSQL or Azure SQL Database, a scheduled container job, Key Vault for secrets, Blob Storage for the landing zone), Terraform for all of it, a budget alert, the current free-tier limits, and an estimated monthly cost
 - [ ] Deploy with Terraform and run the pipeline on a schedule
 - [ ] One small ADF pipeline, for example one PHS source into Azure SQL Database
 - [ ] Documented tear-down steps
