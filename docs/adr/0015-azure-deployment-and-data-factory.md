@@ -34,17 +34,23 @@ Checked on 2026-12-22, before deciding:
 
 **Network: public endpoints restricted to Azure services, by default.** Postgres and Azure SQL accept connections only from Azure (the "allow Azure services" rule), over TLS, with random passwords on Postgres and Microsoft Entra-only authentication on Azure SQL, where Data Factory signs in with its managed identity. A fully private network, with the job inside a virtual network and Postgres on private access, is costed as an option: the load balancer and public IP the platform adds come to about £16.71 a month, more than the database itself.
 
-**Infrastructure as code: Terraform**, with state in its own storage account reached through Entra authentication, a budget alert, and every resource tagged so a tear-down can be checked by tag.
+**Account: the Azure free account, if the account owner is eligible.** It's offered to new Azure customers only, so eligibility is confirmed before anything else. It has to move to pay-as-you-go within 30 days, or the account and its services are disabled.
 
-**Estimated cost:** about £14 a month in steady state, almost all of it the Postgres server; about £0.15 a month while the free account's 12 months of Postgres apply. The breakdown and assumptions are in the plan.
+**Infrastructure as code: Terraform**, with state in its own storage account reached through Entra authentication, and every resource tagged so a tear-down can be checked by tag.
+
+**Budget: £10 a month**, with email alerts at 10% (£1), 50% and 100% of actual spend and 100% of forecast spend. Expected spend in the free year is about £0.15, so the first alert means something unexpected is running.
+
+**End of the free year: torn down or moved by month 11.** When the 12 months end, Postgres keeps running at pay-as-you-go rates with no notice. Before then, the deployment is either torn down or moved to Azure SQL Database only, after the loader is ported in its own ADR and PR.
+
+**Estimated cost:** about £14 a month in steady state, almost all of it the Postgres server; about £0.15 a month while the free account's 12 months of Postgres apply. Without free account eligibility, the steady state applies from the first month. The breakdown and assumptions are in the plan.
 
 ## Alternatives considered
 
-**Azure SQL Database as the only database.** Free under its allowance, and the most Microsoft-native option. But the loader writes Postgres (`ON CONFLICT`, advisory locks), so it would need porting to T-SQL (`MERGE`, `sp_getapplock`) and re-proving, which [ADR 0013](0013-sqlserver-second-dbt-target.md) declined for good reason. It stays open as a later change that would bring the monthly cost close to zero.
+**Azure SQL Database as the only database.** Free under its allowance, and the most Microsoft-native option. But the loader writes Postgres (`ON CONFLICT`, advisory locks), so it would need porting to T-SQL (`MERGE`, `sp_getapplock`) and re-proving, which [ADR 0013](0013-sqlserver-second-dbt-target.md) declined for good reason. It stays open as a later change that would bring the monthly cost close to zero, and it's one of the two paths at the end of the free year.
 
-**Stopping the Postgres server between weekly runs.** A stopped server bills storage but not compute, which would cut the estimate to about £3.56 a month. It needs the job's identity to have start and stop rights on the server, a start-and-wait step before each run, and Azure restarts a stopped server after 7 days by itself. Recorded as a later saving, not part of the first deployment.
+**Stopping the Postgres server between weekly runs.** A stopped server bills storage but not compute, which would cut the estimate to about £3.56 a month. It needs the job's identity to have start and stop rights on the server, a start-and-wait step before each run, and Azure restarts a stopped server after 7 days by itself. Not done while the free account's 12 months apply, since the server costs nothing then. Reconsidered only if Postgres starts being paid for.
 
-**A private network for the job and databases.** Nothing would be reachable from outside the virtual network. Rejected for now on cost (about £17 a month extra), with the trade-off stated in the plan, and kept as an option to approve.
+**A private network for the job and databases.** Nothing would be reachable from outside the virtual network. Rejected on cost (about £17 a month extra, more than the database), with the trade-off stated in the plan. It can be added later without changing the rest of the design.
 
 **Dagster in Azure.** It would keep one orchestrator everywhere, but needs a webserver, a daemon and a metadata database running all the time.
 
@@ -57,4 +63,5 @@ Checked on 2026-12-22, before deciding:
 - The database ports are reachable from any address inside Azure, protected by TLS, strong passwords and, on Azure SQL, Entra-only sign-in. That's a weaker position than a private network, stated plainly rather than hidden.
 - The Container Apps cron schedule is in UTC, so the run moves an hour against UK time when the clocks change.
 - Terraform state holds the generated passwords, so the state storage account is private, uses Entra authentication only and has versioning on.
+- The cheap year has an end date. Unless the deployment is torn down or moved by month 11, the cost rises to about £14 a month without notice, and the budget alerts would only report it afterwards.
 - Prices change. The plan records the date they were checked, and the budget alert catches anything the estimate missed.

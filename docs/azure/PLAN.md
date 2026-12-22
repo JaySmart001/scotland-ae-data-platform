@@ -19,6 +19,14 @@ flowchart LR
 
 The job runs the same three steps as `make run`. Dagster and Metabase stay local.
 
+## Decisions taken
+
+- Use the Azure free account, if the account owner is eligible as a new Azure customer (section 7, step 1). Without it, the steady-state cost applies from the first month.
+- Keep the default public endpoints restricted to Azure services. The private network option (+£17.09 a month) isn't taken. The trade-off is in section 5.
+- Don't stop Postgres between runs while the free account's 12 months apply. It costs nothing then, and stopping it properly needs extra automation, because Azure restarts a stopped server after 7 days. It's reconsidered only if Postgres starts being paid for.
+- Budget of £10 a month, with alerts at 10% (£1), 50% (£5) and 100% of actual spend, and 100% of forecast spend (section 4).
+- Before the free year ends, the deployment is either torn down or moved to Azure SQL Database only (section 8).
+
 ## 1. Services and why each one
 
 | Service | Choice | Why |
@@ -50,7 +58,7 @@ All checked on 2026-12-22.
 
 | Item | Limit or price | Source |
 |---|---|---|
-| Azure free account | USD 200 credit for 30 days. New customers only, one per customer. A phone number, a credit or debit card and a Microsoft or GitHub account are needed. Moving to pay-as-you-go is required after 30 days to keep the 12-month services | [Azure free account](https://azure.microsoft.com/en-gb/pricing/purchase-options/azure-account) |
+| Azure free account | USD 200 credit for 30 days. New customers only, one per customer. A phone number, a credit or debit card and a Microsoft or GitHub account are needed. Moving to pay-as-you-go is required after 30 days to keep the 12-month services: "If you don't, your account and services will be disabled." After 12 months, services still in use "will continue to run" and are billed at pay-as-you-go rates | [Azure free account](https://azure.microsoft.com/en-gb/pricing/purchase-options/azure-account) |
 | PostgreSQL on the free account | 750 hours of B1MS, 32 GB storage, 32 GB backup storage a month, for 12 months | [Azure free account](https://azure.microsoft.com/en-gb/pricing/purchase-options/azure-account) |
 | PostgreSQL B1MS compute | £0.0145 an hour | Retail Prices API; [pricing page](https://azure.microsoft.com/en-gb/pricing/details/postgresql/flexible-server/) |
 | PostgreSQL storage | £0.1014 per GB-month | Retail Prices API |
@@ -136,7 +144,7 @@ Providers are `azurerm`, `azapi` (Microsoft's own example sets the free-tier pro
 
 **Variables**: `subscription_id`, `location` (default `uksouth`), `name_prefix`, `image` (the GitHub Container Registry reference, pinned by digest), `job_cron` (default `0 6 * * 3`, Wednesdays 06:00 UTC), `budget_amount_gbp`, `budget_contact_emails`, `deployer_ip` (for the Key Vault firewall while applying) and `sql_entra_admin_object_id`. Email addresses and IDs go in an untracked `terraform.tfvars`. Nothing secret is a variable: passwords come from `random_password`.
 
-**Budget alert**: a Cost Management budget on the resource group at £20 a month, with email alerts when actual spend reaches 25% (£5), 50% (£10) and 100%, and when forecast spend reaches 100%. While the free account's 12 months apply, expected spend is about £0.15, so the £5 alert is effectively "something unexpected is running". A budget alerts but doesn't stop spending, and it can lag usage by a day or more, since cost data arrives within 8 to 24 hours and budgets are evaluated every 24 hours. Azure SQL Database also gets a free metric alert when its free allowance falls below 10,000 vCore seconds, as Microsoft's free-tier page suggests.
+**Budget alert**: a Cost Management budget on the resource group at £10 a month (`budget_amount_gbp = 10`), with email alerts when actual spend reaches 10% (£1), 50% (£5) and 100% (£10), and when forecast spend reaches 100%. While the free account's 12 months apply, expected spend is about £0.15, so any alert at all, starting with the £1 one, means something unexpected is running. After the free year, the steady state of about £13.98 would trip every alert, which is intended: by then the deployment should already be torn down or moved (section 8). A budget alerts but doesn't stop spending, and it can lag usage by a day or more, since cost data arrives within 8 to 24 hours and budgets are evaluated every 24 hours. Azure SQL Database also gets a free metric alert when its free allowance falls below 10,000 vCore seconds, as Microsoft's free-tier page suggests.
 
 **Secrets, from Key Vault to the job:**
 
@@ -170,7 +178,7 @@ The Postgres admin login is used only for that one-off setup. On Azure SQL Datab
 | Storage (landing, state) | Entra identities with a role on the account; no shared keys | The job uploads through its identity, Terraform through the deployer's |
 | Data Factory | No inbound endpoint | Runs on Microsoft's integration runtime |
 
-The trade-off, stated plainly: "allow Azure services" means any address inside Azure, in any tenant, can reach the database ports. Getting in still needs a strong random password over TLS on Postgres, or an Entra token from this tenant on Azure SQL Database. Closing the ports completely needs the private network option, at about £17 a month extra (section 3). If that's approved, the job's environment goes in a custom network with a `/27` subnet delegated to `Microsoft.App/environments`, Postgres moves to private access in its own subnet with a private DNS zone, and its public endpoint goes away.
+The trade-off, stated plainly: "allow Azure services" means any address inside Azure, in any tenant, can reach the database ports. Getting in still needs a strong random password over TLS on Postgres, or an Entra token from this tenant on Azure SQL Database. Closing the ports completely needs the private network option, at about £17 a month extra (section 3), which isn't taken for now. If it's chosen later, the job's environment goes in a custom network with a `/27` subnet delegated to `Microsoft.App/environments`, Postgres moves to private access in its own subnet with a private DNS zone, and its public endpoint goes away.
 
 ## 6. Tear-down
 
@@ -190,13 +198,26 @@ Every resource carries the tag `project=scotland-ae-data-platform`, so whatever'
 
 These can't be done from the repository, and none of them happen until the plan is approved:
 
-1. Create an Azure account. The free account needs a phone number, a credit or non-prepaid debit card, and a Microsoft or GitHub account. Decide whether to move to pay-as-you-go after 30 days, which keeps the 12 months of free Postgres but means the card is billed for anything above the free amounts.
-2. Pick or create the subscription, and enable multi-factor authentication on the account. A new subscription can take up to 48 hours before budgets can be created, so this goes first.
-3. Install the Azure CLI and Terraform, and sign in with `az login`.
-4. Register the resource providers once: `Microsoft.App`, `Microsoft.DBforPostgreSQL`, `Microsoft.Sql`, `Microsoft.DataFactory`, `Microsoft.KeyVault`, `Microsoft.OperationalInsights`, `Microsoft.Storage` and `Microsoft.ManagedIdentity`.
-5. Make the GitHub Container Registry package public after the first image is pushed (a setting on the package).
-6. Fill in `terraform.tfvars` with the subscription ID, budget email and their own Entra object ID, and read each `terraform plan` before applying it.
-7. Confirm the budget alert email arrives, and keep an eye on Cost Management for the first week.
+1. Confirm eligibility for the free account before anything else. Microsoft offers it to new Azure customers only, one per customer, and the page doesn't say how earlier accounts, subscriptions or trials count. A personal account that already used Azure probably doesn't qualify; work done in someone else's subscription shouldn't affect it. If the account isn't eligible, the steady-state cost of about £13.98 a month applies from the first month, and the plan goes back for a decision before anything is built.
+2. Create the Azure account. The free account needs a phone number, a credit or non-prepaid debit card, and a Microsoft or GitHub account. Move to pay-as-you-go before the 30 days end: otherwise the account and its services are disabled, and the 12 months of free Postgres go with them. After the move, the card is billed for anything above the free amounts.
+3. Pick or create the subscription, and enable multi-factor authentication on the account. A new subscription can take up to 48 hours before budgets can be created, so this goes first.
+4. Install the Azure CLI and Terraform, and sign in with `az login`.
+5. Register the resource providers once: `Microsoft.App`, `Microsoft.DBforPostgreSQL`, `Microsoft.Sql`, `Microsoft.DataFactory`, `Microsoft.KeyVault`, `Microsoft.OperationalInsights`, `Microsoft.Storage` and `Microsoft.ManagedIdentity`.
+6. Make the GitHub Container Registry package public after the first image is pushed (a setting on the package).
+7. Fill in `terraform.tfvars` with the subscription ID, budget email and their own Entra object ID, and read each `terraform plan` before applying it.
+8. Confirm the budget alert email arrives, and keep an eye on Cost Management for the first week.
+9. Put the date the free year ends in a calendar, with a reminder at month 11 (section 8).
+
+## 8. End of the free year
+
+The free account's 12 months of Postgres end on a fixed date, 12 months after sign-up. Microsoft's page says services still in use after that "will continue to run" at pay-as-you-go rates, and doesn't say it sends a notice. On that date the estimate goes from about £0.15 to about £13.98 a month (section 3), with nothing in the deployment changing. The Azure SQL Database free tier, Container Apps grant, Log Analytics allowance and Data Factory's free activities aren't part of the 12-month offer, so they carry on as before.
+
+By month 11, one of two things happens:
+
+1. Tear the deployment down using section 6, and confirm in Cost Management that daily cost has dropped to £0 before the date.
+2. Move to Azure SQL Database only, which runs inside its lifetime free allowance. That needs the loader ported first: `MERGE` in place of `ON CONFLICT`, and `sp_getapplock` in place of Postgres advisory locks, with the change check and audit writes re-proven against SQL Server. The port gets its own ADR and PR. Postgres is removed only once the hosted job has run on Azure SQL Database and its results match.
+
+Doing nothing isn't an option the plan relies on: the £10 budget's alerts would fire within days, but the bill would already be running.
 
 ## Build order after approval
 
