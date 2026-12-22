@@ -296,3 +296,21 @@ Key questions
 
 - Why tracked files rather than everything on disk? Only tracked files can be published, and CI runs the same test on exactly what was committed. Anything local that git doesn't track is outside what the check protects.
 - Does a staged but uncommitted file count? Yes. `git ls-files` lists the index, so a file is checked as soon as it's added, before it's committed.
+
+## 2026-12-22: an Azure plan before any Azure (docs/azure-plan)
+
+I wrote the plan for deploying to Azure, with every price checked on the day, before creating anything. It's ADR 0015 and `docs/azure/PLAN.md`: Postgres Flexible Server as the database the pipeline loads, the Azure SQL Database free tier as the destination for one Data Factory pipeline, a Container Apps job for the weekly run, Key Vault for passwords, and Blob Storage for the landing zone, all in Terraform with a budget alert.
+
+The key decision was which database carries the pipeline. The dbt project already runs on both, so dbt didn't decide it. The loader did: its upsert, advisory lock and watermark are written for Postgres and proven there, and moving them to T-SQL would mean re-proving all of it. So Postgres carries the pipeline, and Azure SQL Database gets the Data Factory copy, where its free tier costs nothing. Making Azure SQL Database the only database is written up as a later option that would bring the bill close to zero.
+
+What surprised me was where the cost hides. Microsoft's pricing pages showed placeholders instead of numbers when I fetched them, so the figures come from Microsoft's public Retail Prices API instead, filtered to UK South in pounds. The obvious secure design, putting the job in a private network with Postgres on private access, turned out to cost more than the database: a custom network makes the platform add a load balancer and a public IP, about £16.71 a month. Without that network, the job's outbound IP can change, so the database can't be locked to one address. The plan takes the cheaper route, databases reachable only from inside Azure and protected by TLS and strong passwords, and says plainly that it's weaker. The private network is costed as an option. One more thing I nearly got wrong: the A&E sites file's download link has a date in its name, so a pipeline pointed at it would break the next time PHS republished. CKAN's datastore dump gives the same CSV at an address that doesn't change.
+
+Key questions
+
+- Why not the cheapest option, Azure SQL Database for everything? It needs the loader ported and re-proven. That's worth doing, but as its own change, not hidden inside a deployment.
+- Why plan the tear-down now? A tear-down that's only worked out once the bill arrives tends to miss something, like a soft-deleted Key Vault or a resource group the platform created by itself.
+- What's still unverified? Whether Key Vault's firewall can be closed further while Container Apps still reads secret references, and the Container Apps rates above the free grant, which Microsoft's pricing data didn't show. Neither matters at this size, and both get checked at deploy time.
+Before settling the plan I made four calls: use the free account if I'm eligible, keep the default public endpoints, don't stop Postgres between runs while it's free, and set a £10 budget. Writing down the end of the free year was the gap I hadn't seen at first. On a fixed date the cost goes from about 15p to about £14 a month, Microsoft's page doesn't say it sends a notice, and nothing in the deployment changes to show it. So the plan now has a month-11 step: tear it down, or port the loader to Azure SQL Database and run there inside its free allowance. The free account itself is for new Azure customers only, so checking that comes before anything else.
+
+- Why a £10 budget with the first alert at £1? Expected spend in the free year is about 15p, so any alert means something unexpected is running, and a budget only alerts. It never stops anything, so the earlier the warning the better.
+- What happens when the free year ends? Postgres keeps running at full price with no notice. By month 11 the deployment is either torn down or moved to Azure SQL Database, after the loader port has its own ADR and PR.

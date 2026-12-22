@@ -213,6 +213,8 @@ Every ADR covers context, the decision, alternatives considered and consequences
 | [0011](docs/adr/0011-dagster-over-airflow.md) | Dagster over Airflow, and why one code location holding both the `loader` and `transformer` credentials isn't a least-privilege gap |
 | [0012](docs/adr/0012-change-check-watermark-in-audit.md) | The change-check watermark lives in `audit.pipeline_runs`, not in `raw`'s own rows |
 | [0013](docs/adr/0013-sqlserver-second-dbt-target.md) | SQL Server as a second dbt target, fed by a copy from Postgres, with results compared table by table |
+| [0014](docs/adr/0014-powerbi-on-sqlserver-marts.md) | Power BI reads the SQL Server marts as `reporter`, from a Windows VM, with the model written as TMDL in the repository |
+| [0015](docs/adr/0015-azure-deployment-and-data-factory.md) | Proposed: an Azure deployment (Postgres Flexible Server, a Container Apps job, Key Vault, Blob Storage) and one Data Factory pipeline into the Azure SQL Database free tier, with costs checked before anything is created |
 
 `learning_log.md` is a shorter, separate record of the bugs behind these decisions, and a few that didn't need a full ADR. [docs/incidents/](docs/incidents/README.md) has blameless write-ups of what went wrong while building and running it, with timelines from git history and CI runs, including the two that are still open.
 
