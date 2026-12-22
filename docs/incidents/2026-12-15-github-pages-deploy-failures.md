@@ -60,3 +60,4 @@ The mitigation only runs on `main`, so it can only be proven there. Each `main` 
 |---|---|---|---|---|
 | #21 (`52f5398`) | [50010870756](https://github.com/JaySmart001/scotland-ae-data-platform/actions/runs/50010870756) | succeeded | no | deployed |
 | #22 (`378337e`) | [50248851490](https://github.com/JaySmart001/scotland-ae-data-platform/actions/runs/50248851490) | succeeded | no | deployed |
+| #23 (`0f0dcb5`) | [51041224443](https://github.com/JaySmart001/scotland-ae-data-platform/actions/runs/51041224443) | succeeded | no | deployed |

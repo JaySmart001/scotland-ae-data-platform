@@ -285,3 +285,14 @@ Applying the colours turned up a type problem. `Stuck running colour` could be c
 That reading was wrong. Opened in Desktop's formula bar, the measure showed "The syntax for 'Status' is incorrect": it had never parsed, and a measure that doesn't parse has no type, so Field value greyed it out. Both versions used `VAR Status`, which is why the first was greyed out too. The TMDL itself was fine: the committed file had every bracket, in the same layout as the rank measures that parse. Renaming the variable to `_status` in Desktop fixed it.
 
 My next guess was wrong too. `mart_pipeline_health` has a `status` column, so I drafted a check for a variable named like a column of its table. Four one-line queries in DAX query view settled it before that was pushed. `VAR Status` failed in `mart_pipeline_health` and also in `fct_ed_weekly`, which has no `status` column. `VAR _status` worked, and so did `VAR is_stuck_running`, which is a column. So Desktop rejects the word `Status` itself. It appears to be reserved, though I haven't confirmed that from Microsoft's documentation. The check now fails on variable names Desktop is known to reject, starting with `Status`, and new variables take an underscore prefix. I removed the text-literal rule, which rested on the first wrong explanation and had passed a measure Desktop couldn't parse. The lesson, twice over: everything here reads TMDL as text, only Desktop parses DAX, and a guess about why Desktop refused something is worth a one-line test before it becomes a rule.
+
+## 2026-12-22: a test that read local files (chore/pages-row-and-tracked-files-test)
+
+The test that keeps IP addresses and passwords out of `powerbi/` started failing on my Mac with a `UnicodeDecodeError`. Nothing in the project had changed. Finder had written a `.DS_Store` into `powerbi/` when I opened the folder, and the test read every file on disk as text. The file is binary and git ignores it, so it could never be published, and CI never saw it. The test now reads only the files `git ls-files powerbi` lists, which is what the check is about: what could end up in the public repository. With an untracked binary `.DS_Store` in place, `make test` passes, and the old version of the test fails on the same file. A tracked file containing a made-up IP address still fails it. The test also fails if git lists nothing, so a broken `git ls-files` call can't make it pass by checking no files.
+
+I also recorded the Pages deploy from merging #23. The first attempt succeeded without the retry, which makes three in a row of the five needed.
+
+Key questions
+
+- Why tracked files rather than everything on disk? Only tracked files can be published, and CI runs the same test on exactly what was committed. Anything local that git doesn't track is outside what the check protects.
+- Does a staged but uncommitted file count? Yes. `git ls-files` lists the index, so a file is checked as soon as it's added, before it's committed.
