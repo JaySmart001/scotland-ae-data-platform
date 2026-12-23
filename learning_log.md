@@ -314,3 +314,16 @@ Before settling the plan I made four calls: use the free account if I'm eligible
 
 - Why a £10 budget with the first alert at £1? Expected spend in the free year is about 15p, so any alert means something unexpected is running, and a budget only alerts. It never stops anything, so the earlier the warning the better.
 - What happens when the free year ends? Postgres keeps running at full price with no notice. By month 11 the deployment is either torn down or moved to Azure SQL Database, after the loader port has its own ADR and PR.
+
+## 2026-12-22: closing the Pages deploy incident (docs/pages-mitigation-fixed)
+
+The deploys after the #24 and #25 merges both succeeded on the first attempt, which makes five in a row since the pause and retry went in with PR #21. I recorded both rows in the incident write-up and marked the intermittent artifact lookup failure as fixed, there and in the incidents index.
+
+The decision was what "fixed" should mean here. I'd set five consecutive successes as the bar before the first one ran, so I kept to it rather than moving it now the result is in. But I wrote down what the bar doesn't prove. The cause is still my inference from the logs, not something GitHub has confirmed. And with the old failure rate of 4 in 11, five clean deploys in a row would happen by luck about one time in ten.
+
+What surprised me was that the retry never ran once. The 10-second pause on its own was enough every time, which fits the idea that the artifact list just lags a moment behind the upload. I left the retry in, because its warning is what would show the pause starting to fall short.
+
+Key questions
+
+- Why call it fixed if luck could explain five successes? The bar was set before the evidence came in, and the retry is still there as a backstop. If it recurs, the write-up gets reopened with the new run.
+- Why keep the retry if it never ran? It costs nothing on a good run, and the warning it logs is the early sign that the pause is too short.

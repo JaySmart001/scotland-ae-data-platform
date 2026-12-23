@@ -8,7 +8,7 @@ The `publish-docs` job, which deploys the dbt docs to GitHub Pages from `main`, 
 2. Re-running the failed job inside the same workflow run uploaded a second `github-pages` artifact, and `actions/deploy-pages` refuses to choose between two.
 3. Since then, the deploy has failed intermittently straight after a successful upload, because the artifact the job had just uploaded wasn't yet listed for the run.
 
-The third failure mode isn't fixed.
+All three are fixed. The third was fixed by a pause before the deploy plus one retry, which held for five consecutive merges to `main` without the retry being needed.
 
 ## Impact
 
@@ -43,14 +43,14 @@ The third failure mode isn't fixed.
 
 - Failure mode 1: Pages enabled (2026-12-15, between 21:07 and 21:13).
 - Failure mode 2: `workflow_dispatch` added (PR #9). The way to retry a failed deploy is a new run (`gh workflow run ci.yml --ref main`), never a re-run of the old one. A comment in `ci.yml` records why.
-- Failure mode 3: a mitigation is in place and under observation (see below). Before it, each failure was cleared by the next merge or a fresh `workflow_dispatch` run.
+- Failure mode 3: fixed by a 10-second pause before the deploy and one retry, in PR #21, after it held for five consecutive merges (below). Before it, each failure was cleared by the next merge or a fresh `workflow_dispatch` run.
 
 ## Prevention
 
 - Failure modes 1 and 2 have not recurred since PR #9.
-- Failure mode 3 has a mitigation under observation (below). Until it has held, a red `publish-docs` on `main` with a green `build` job means the docs are stale, not that the code is broken.
+- Failure mode 3 has not recurred in five consecutive `main` deploys since the pause and retry went in (below). If it does, a red `publish-docs` on `main` with a green `build` job means the docs are stale, not that the code is broken, and this write-up gets reopened.
 
-## Mitigation under observation
+## Mitigation and how it was proven
 
 `publish-docs` now waits 10 seconds after `upload-pages-artifact` before `deploy-pages` looks the artifact up. If the deploy still fails, the job waits another 30 seconds and runs `deploy-pages` once more. Both happen within the same job, so the artifact is uploaded only once and the duplicate-artifact failure (failure mode 2) can't come back. The retry step logs a warning, so a deploy that only succeeded on the second try is still visible.
 
@@ -61,3 +61,7 @@ The mitigation only runs on `main`, so it can only be proven there. Each `main` 
 | #21 (`52f5398`) | [50010870756](https://github.com/JaySmart001/scotland-ae-data-platform/actions/runs/50010870756) | succeeded | no | deployed |
 | #22 (`378337e`) | [50248851490](https://github.com/JaySmart001/scotland-ae-data-platform/actions/runs/50248851490) | succeeded | no | deployed |
 | #23 (`0f0dcb5`) | [51041224443](https://github.com/JaySmart001/scotland-ae-data-platform/actions/runs/51041224443) | succeeded | no | deployed |
+| #24 (`8ee25ad`) | [51094462354](https://github.com/JaySmart001/scotland-ae-data-platform/actions/runs/51094462354) | succeeded | no | deployed |
+| #25 (`031a94c`) | [51172612343](https://github.com/JaySmart001/scotland-ae-data-platform/actions/runs/51172612343) | succeeded | no | deployed |
+
+Five consecutive merges deployed on the first attempt, and the retry never ran, so the 10-second pause on its own was enough each time. On that basis failure mode 3 is marked fixed. Two limits on that: the root cause is still an inference, not confirmed with GitHub, and at the earlier failure rate (4 in 11) five successes in a row would happen by chance about one time in ten. The retry stays in place, and its warning would show if the first attempt starts failing again.
