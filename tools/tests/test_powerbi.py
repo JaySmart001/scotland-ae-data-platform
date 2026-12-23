@@ -94,7 +94,7 @@ def test_no_ip_address_or_password_in_the_project() -> None:
     paths = [REPO / name for name in tracked if name]
     assert paths, "git ls-files found nothing under powerbi/"
     for path in paths:
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         assert not re.search(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", text), path
         assert "password" not in text.lower(), path
 

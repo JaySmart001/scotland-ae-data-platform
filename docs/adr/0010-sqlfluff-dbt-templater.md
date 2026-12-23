@@ -63,10 +63,11 @@ Consequences for where this runs:
   lint` and never wired into pre-commit, because requiring a live
   database on every commit is the wrong tradeoff for a pre-commit hook -
   developers expect those to be fast and to work offline.
-- **CI**: runs `make lint-sql` after the Postgres service container is
-  up and `dbt deps` has run, using a CI profile with `transformer`
-  credentials from GitHub Actions secrets - the same ordering constraint
-  as `make dbt-build`.
+- **CI**: runs `make lint-sql` after Postgres has been started with
+  Docker Compose (`docker compose up -d postgres`) and reported healthy,
+  and after `make dbt-build`, the same ordering constraint as locally.
+  It uses the project's `transform/profiles.yml` as the `transformer`
+  role, with the password from a GitHub Actions secret.
 
 Four already-applied migration files (`ingestion/migrations/0002`,
 `0004`, `0005`, `0006`) use column names sqlfluff's `references.keywords`
